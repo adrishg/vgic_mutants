@@ -570,7 +570,15 @@ def plot_mutation_contacts(
         mutation_contact_table(wt, mutant, wt_residue, mutant_residue, protocol)
         for protocol, (wt, mutant) in comparisons.items()
     ]
-    table = pd.concat(tables, ignore_index=True)
+    table = pd.concat(tables, ignore_index=True) if tables else pd.DataFrame()
+    if table.empty or "Partner" not in table.columns:
+        print(
+            f"Note: no shortest-distance contact columns found for {wt_residue}/{mutant_residue} "
+            f"({mutant_label}) in the active distance tables; skipping contact plot."
+        )
+        return pd.DataFrame(
+            columns=["Partner", "Protocol", "Mutant contact ≤4 Å", "Mutant median (Å)"]
+        ), None
     ranking = (
         table.groupby("Partner")["Mutant contact ≤4 Å"]
         .max()
@@ -634,6 +642,8 @@ def plot_selected_contact_distributions(
     experimental_distances: pd.DataFrame | None = None,
 ):
     """Show WT and mutant shortest-distance distributions for selected partners."""
+    if not partners:
+        return pd.DataFrame(), None
     records = []
     for protocol, (wt, mutant) in comparisons.items():
         for partner in partners:

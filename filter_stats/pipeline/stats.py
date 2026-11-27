@@ -81,16 +81,41 @@ STEP_ERRORS = (StatsInputError, StatsDesignError, *STEP1_ERRORS)
 
 # =========================================================================== one value per group
 
-def group_values(dv: pd.DataFrame, measures: list) -> pd.DataFrame:
-    """One row per group (condition, network, recycle >= 1): pair, number of models and each measure's value."""
-    d = dv[dv.recycle >= 1]
+OFFSET_TOLERANCE = 1e-6           # an offset is the group's one distance to the structure: the same for every model
+
+
+def _group_offset(x: np.ndarray, measure: str, cond: str, net: str, rec: int) -> float:
+    """The group's offset, which is one value shared by all its models (D-074).
+
+    The group's mean is returned rather than an arbitrary member's, and a group whose members disagree by
+    more than OFFSET_TOLERANCE is an error rather than a silent pick of whichever model groupby ordered
+    first: that disagreement means the grouping key no longer matches the region the offset was measured
+    over, and the whole measure would be wrong in a way nothing downstream could see."""
+    finite = x[np.isfinite(x)]
+    if len(finite) == 0:
+        return float("nan")
+    spread = float(finite.max() - finite.min())
+    if spread > OFFSET_TOLERANCE:
+        raise StatsInputError(
+            f"{measure}: the group (condition {cond!r}, network {net!r}, recycle {rec}) holds {len(finite)} models "
+            f"whose offsets differ by {spread:.3g} A, more than the {OFFSET_TOLERANCE:g} A an offset is allowed to "
+            f"vary within a group. An offset is one distance per group, so this means the grouping key and the "
+            f"region the offset was measured over no longer agree.")
+    return float(finite.mean())
+
+
+def group_values(dv: pd.DataFrame, measures: list, first_recycle: int = 1) -> pd.DataFrame:
+    """One row per group (condition, network, recycle >= first_recycle): pair, number of models and each
+    measure's value. first_recycle must match the screen's, or the statistics analyse a different set
+    from the one the screen passed (D-063)."""
+    d = dv[dv.recycle >= first_recycle]
     rows = []
     for (cond, net, rec), g in d.groupby(["condition", "model", "recycle"], sort=True):
         row = {"condition": cond, "network": net, "recycle": int(rec), "pair": f"{cond}:{net}", "n": len(g)}
         for m in measures:
             x = g[m].to_numpy(dtype=float)
             if m.startswith("offset"):
-                row[m] = float(x[0])                                        # one value for the whole group
+                row[m] = _group_offset(x, m, cond, net, rec)                # one value for the whole group
             else:
                 row[m] = float(np.sqrt(np.mean(x ** 2))) if len(g) >= 2 else np.nan
         rows.append(row)
@@ -112,7 +137,13 @@ def fe_covariance(X: np.ndarray, pairs: np.ndarray, var_pair: float, var_noise: 
 
 def fit_measure(groups: pd.DataFrame, measure: str, control: str, conditions=None) -> dict:
     """Fit one measure (module docstring, items 2-4) and compare each condition with the control."""
-    d = groups[np.isfinite(groups[measure]) & (groups[measure] > 0)].reset_index(drop=True)
+    usable = np.isfinite(groups[measure]) & (groups[measure] > 0)
+    # Why these are counted apart: a group of one model has no spread (D-078 sets no minimum group size, so
+    # nothing upstream stops this), and dropping it here removes a whole condition x network x recycle cell
+    # from the design rather than just changing a value. With a screen in front of the statistics that is
+    # how a filter quietly edits the experiment, so the count is logged and written into models.json.
+    too_small = int((~usable & (groups.n.to_numpy() < 2)).sum())
+    d = groups[usable].reset_index(drop=True)
     present = list(dict.fromkeys(d.condition))
     order = [c for c in (conditions or present) if c in present]
     nets = sorted(d.network.unique())
@@ -158,7 +189,9 @@ def fit_measure(groups: pd.DataFrame, measure: str, control: str, conditions=Non
         R = C / np.outer(sd, sd)
     else:
         R = np.zeros((0, 0))
-    info = {"groups": int(len(d)), "groups_without_value": int(len(groups) - len(d)), "pairs": int(n_pairs),
+    info = {"groups": int(len(d)), "groups_without_value": int(len(groups) - len(d)),
+            "groups_dropped_too_small": too_small,
+            "groups_dropped_other": int(len(groups) - len(d) - too_small), "pairs": int(n_pairs),
             "conditions": int(n_conds), "networks": int(len(nets)), "var_pair": var_pair, "var_noise": var_noise,
             "converged": bool(fit.converged)}
     return {"comparisons": comparisons, "R": R, "df": int(df), "info": info}
@@ -283,7 +316,8 @@ def _build(conf: Config, folder: Path, log: Log) -> dict:
     names = measures(conf, dv)
     if not names:
         raise StatsInputError("step 2's results hold no spread or offset to test")
-    groups = group_values(dv, names)
+    first = conf.screen.first_recycle if conf.screen is not None else 1
+    groups = group_values(dv, names, first)
     alpha_m = ALPHA / len(names)
     order = [c.name for c in conf.conditions]
     log(f"  {len(names)} measures: the 5% is split evenly, {100 * alpha_m:.3g}% each (Bonferroni), "
@@ -303,7 +337,8 @@ def _build(conf: Config, folder: Path, log: Log) -> dict:
         i = f["info"]
         per_measure[m] = {**i, "df": f["df"], "cutoff": crit, "comparisons": int(c.t.notna().sum()),
                           "significant": int(c.significant.sum())}
-        log(f"  {m}: {i['groups']} groups ({i['groups_without_value']} without a value), {i['pairs']} pairs, "
+        log(f"  {m}: {i['groups']} groups ({i['groups_without_value']} without a value, of which "
+            f"{i['groups_dropped_too_small']} held fewer than 2 models), {i['pairs']} pairs, "
             f"df {f['df']}; variances: pair {i['var_pair']:.4f}, noise {i['var_noise']:.4f}; cutoff |t| > {crit:.3f}; "
             f"{per_measure[m]['significant']} of {per_measure[m]['comparisons']} significant"
             + ("" if i["converged"] else "; WARNING: the fit did not converge"))

@@ -70,16 +70,25 @@ def bh_fdr(p):
     q=np.minimum.accumulate((ranked*n/np.arange(1,n+1))[::-1])[::-1]
     out=np.empty(n); out[order]=np.minimum(q,1); return out
 
+def _effective_depths(max_total: int) -> list[int]:
+    if max_total <= 600:
+        base = [50, 100, 200, 300]
+    else:
+        base = DEPTHS
+    return [d for d in base if d < max_total] + [max_total]
+
+
 def dispersion_analysis(d):
     rows=[]
     totals=d.groupby('protocol').structure_id.nunique().to_dict()
-    for depth in DEPTHS+[max(totals.values())]:
+    max_total=max(totals.values())
+    for depth in _effective_depths(max_total):
       for sub in 'ABCD':
        for metric in METRICS:
         groups={p:d[(d.protocol==p)&(d.canonical_subunit==sub)&(d.sampling_index<=min(depth,totals[p]))] for p in ['vanilla','masked']}
         va=dispersion(groups['vanilla'][metric],metric in ANGLES); ma=dispersion(groups['masked'][metric],metric in ANGLES)
         lo,hi,p=bootstrap_ratio(groups['vanilla'],groups['masked'],metric)
-        rows.append(dict(depth='Full QC' if depth>=max(totals.values()) else depth,canonical_subunit=sub,metric=metric,
+        rows.append(dict(depth='Full QC' if depth>=max_total else depth,canonical_subunit=sub,metric=metric,
             dispersion_definition='circular median absolute deviation (deg)' if metric in ANGLES else 'IQR (physical units)',
             vanilla_dispersion=va,masked_dispersion=ma,masked_vanilla_ratio=ma/(va+1e-9),log2_ratio=np.log2((ma+1e-9)/(va+1e-9)),
             log2_ratio_ci_low=lo,log2_ratio_ci_high=hi,masked_broader=ma>va,
@@ -119,10 +128,11 @@ def bootstrap_hit_difference(v,m):
 
 def enrichment_analysis(score):
     totals=score.groupby('protocol').size().to_dict(); rows=[]
-    for depth in DEPTHS+[max(totals.values())]:
+    max_total=max(totals.values())
+    for depth in _effective_depths(max_total):
         g={p:score[(score.protocol==p)&(score.sampling_index<=min(depth,totals[p]))] for p in ['vanilla','masked']}
         lo,hi=bootstrap_hit_difference(g['vanilla'],g['masked'])
-        rows.append(dict(depth='Full QC' if depth>=max(totals.values()) else depth,
+        rows.append(dict(depth='Full QC' if depth>=max_total else depth,
             vanilla_hit_fraction=g['vanilla'].experimental_like_top5pct.mean(),masked_hit_fraction=g['masked'].experimental_like_top5pct.mean(),
             hit_fraction_difference=g['masked'].experimental_like_top5pct.mean()-g['vanilla'].experimental_like_top5pct.mean(),
             difference_ci_low=lo,difference_ci_high=hi,
@@ -132,7 +142,9 @@ def enrichment_analysis(score):
     out=pd.DataFrame(rows); out.to_csv(TAB/'l403a_sampling_depth_experimental_like_enrichment.csv',index=False); return out
 
 def figures(disp,enrich):
-    apply_kv21_style(); order=[250,500,1000,2000,'Full QC']; x=np.arange(len(order))
+    apply_kv21_style()
+    order=list(dict.fromkeys(enrich['depth'].tolist()))
+    x=np.arange(len(order))
     fig,axs=plt.subplots(2,2,figsize=(12,8),sharex=True)
     for ax,(metric,g) in zip(axs.flat,disp.groupby('metric',sort=False)):
         for sub,ls in zip('ABCD',['-','--','-.',':']):

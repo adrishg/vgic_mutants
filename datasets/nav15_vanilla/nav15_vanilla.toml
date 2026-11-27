@@ -1,0 +1,105 @@
+# nav15_vanilla: Nav1.5, vanilla. Written by make_configs.py - edit that, not this.
+# Ranges are UniProt (P15389), converted from the models' own
+# numbering by filter_stats/numbering.py. The mutation names are labels: L403A is
+# UniProt 407, F412L is 416, QQQ is the IFM motif at 1487-1489.
+
+name = "nav15_vanilla"
+uniprot_fasta = "../uniprot/P15389.fasta"
+output_dir = "${VGIC_CLUSTER_ROOT}/analysis/stats/nav15_vanilla"
+model_chains = ["A"]
+
+[reference]
+path = "../../nav15/experimental/6UZ3.pdb"
+chains = ["A"]
+
+[ranges]
+fit = [[251, 274], [358, 377], [390, 415], [844, 873], [887, 905], [914, 939], [1333, 1359], [1406, 1425], [1448, 1472], [1655, 1681], [1698, 1717], [1746, 1773]]
+measure = [[131, 150], [158, 178], [192, 208], [219, 232], [236, 249], [251, 274], [358, 377], [390, 427], [717, 737], [745, 770], [782, 799], [809, 821], [825, 838], [844, 873], [887, 905], [914, 951], [1206, 1223], [1236, 1264], [1273, 1295], [1301, 1359], [1406, 1425], [1448, 1484], [1531, 1549], [1555, 1584], [1593, 1611], [1623, 1640], [1642, 1681], [1698, 1717], [1746, 1785]]
+treated = [[1487, 1487], [1488, 1488], [1489, 1489]]
+
+[regions]
+vsd = [[131, 150], [158, 178], [192, 208], [219, 232], [717, 737], [745, 770], [782, 799], [809, 821], [1206, 1223], [1236, 1264], [1273, 1295], [1301, 1320], [1531, 1549], [1555, 1584], [1593, 1611], [1623, 1640]]
+s4s5-linker = [[236, 249], [825, 838], [1321, 1332], [1642, 1654]]
+pore = [[251, 274], [358, 377], [390, 415], [844, 873], [887, 905], [914, 939], [1333, 1359], [1406, 1425], [1448, 1472], [1655, 1681], [1698, 1717], [1746, 1773]]
+filter = [[372, 377], [901, 905], [1421, 1425], [1712, 1717]]
+gate = [[416, 427], [940, 951], [1473, 1484], [1774, 1785]]
+
+[design]
+factors = ["genotype"]
+control = "WT"
+
+[[conditions]]
+name = "WT"
+archive = "${VGIC_CLUSTER_ROOT}/analysis/archives/nav15_vanilla_wt.tar.gz"
+levels = { "genotype" = "WT" }
+markers = { "1487" = "I", "1488" = "F", "1489" = "M" }
+
+[[conditions]]
+name = "QQQ"
+archive = "${VGIC_CLUSTER_ROOT}/analysis/archives/nav15_vanilla_qqq.tar.gz"
+levels = { "genotype" = "QQQ" }
+markers = { "1487" = "Q", "1488" = "Q", "1489" = "Q" }
+
+[screen]
+# The checks that need no reference. own_place and filter_quarter are left off here:
+# they compare against the reference structure, and the chain we settled on judges
+# topology reference-free. first_recycle = 0: our convergence step can pick recycle 0
+# as a trajectory's representative, so a screen that starts at 1 lets exactly those
+# models through unjudged.
+domain_swapped = true
+wiring = true
+box_corners = true
+s6_on_own_s5 = true
+own_place = false
+filter_quarter = false
+first_recycle = 0
+# No omit file: the filter chain has not been run on this protocol, so the
+# screen is the only filter here, unlike the masked datasets.
+
+[[segments]]
+S1 = [131, 150]
+S2 = [158, 178]
+S3 = [192, 208]
+S4 = [219, 232]
+linker = [236, 249]
+S5 = [251, 274]
+pore_helix = [358, 371]
+filter = [372, 377]
+S6_upper = [390, 415]
+S6_lower = [416, 427]
+
+[[segments]]
+S1 = [717, 737]
+S2 = [745, 770]
+S3 = [782, 799]
+S4 = [809, 821]
+linker = [825, 838]
+S5 = [844, 873]
+pore_helix = [887, 900]
+filter = [901, 905]
+S6_upper = [914, 939]
+S6_lower = [940, 951]
+
+[[segments]]
+S1 = [1206, 1223]
+S2 = [1236, 1264]
+S3 = [1273, 1295]
+S4 = [1301, 1320]
+linker = [1321, 1332]
+S5 = [1333, 1359]
+pore_helix = [1406, 1420]
+filter = [1421, 1425]
+S6_upper = [1448, 1472]
+S6_lower = [1473, 1484]
+
+[[segments]]
+S1 = [1531, 1549]
+S2 = [1555, 1584]
+S3 = [1593, 1611]
+S4 = [1623, 1640]
+linker = [1642, 1654]
+S5 = [1655, 1681]
+pore_helix = [1698, 1711]
+filter = [1712, 1717]
+S6_upper = [1746, 1773]
+S6_lower = [1774, 1785]

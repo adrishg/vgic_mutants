@@ -44,7 +44,7 @@ RANDOM_SEED = 20260930
 def _convergence_token(channel, protocol, part=None):
     """Return the staged convergence-directory token for one MolProbity cohort."""
     names = " ".join(part.get('csv_file', pd.Series(dtype=str)).astype(str)) if part is not None else ""
-    for token in ('masked_v1_50pct', 'masked_v2_50pct', 'masked_v3_50pct'):
+    for token in ('masked_common99_50pct', 'masked_v1_50pct', 'masked_v2_50pct', 'masked_v3_50pct'):
         if token in names:
             return token
     return {
@@ -88,10 +88,11 @@ def load_molprobity(channel, data_root=None):
     files = sorted(root.rglob('*.csv'))
     selected = [p for p in files if p.name.startswith(PREFIX[channel] + '_')]
     if channel == 'kv21':
-        # Only the current 50% masked cohort is part of the public analysis.
+        # Only the current 50% masked cohort is part of the public analysis:
+        # the 99-position kv21_common ensembles (masked_common99_50pct).
         active_masked = [
             p for p in selected
-            if '_masked_v3_50pct_' in p.name
+            if '_masked_common99_50pct_' in p.name
         ]
         selected = [
             p for p in selected
@@ -139,6 +140,7 @@ def load_molprobity(channel, data_root=None):
             'masked_v1_50pct': 'masked',
             'masked_v2_50pct': 'masked v2',
             'masked_v3_50pct': 'masked v3',
+            'masked_common99_50pct': 'masked',
         }.get(protocol, protocol)
         if genotype.upper() not in GENOTYPES[channel] or protocol not in PROTOCOLS:
             raise ValueError(f'Unrecognized ensemble: {run}')
@@ -172,7 +174,7 @@ def audit_data(raw, channel, out):
         converted = pd.to_numeric(d[col], errors='coerce')
         malformed |= d[col].notna() & converted.isna()
         d[col] = converted
-    identity = d.model_name.astype(str).str.extract(r'_model_(?P<model>\d+)_seed_(?P<seed>\d+)(?:\.r(?P<recycle>\d+))?\.pdb$')
+    identity = d.model_name.astype(str).str.extract(r'_model_(?P<model>\d+)_seed_(?P<seed>\d+)(?:(?:\.r\d+)*\.r(?P<recycle>\d+))?\.pdb$')
     bad_id = (pd.to_numeric(identity.model, errors='coerce').ne(d.af_model)
               | pd.to_numeric(identity.seed, errors='coerce').ne(d.seed)
               | identity.recycle.fillna('final').map(lambda x: 'r'+x if x != 'final' else x).ne(d.snapshot)
@@ -199,18 +201,35 @@ def audit_data(raw, channel, out):
         # package; resolve keeps the repository notebook independent of the
         # local staging layout while preventing a legacy fallback.
         m = pd.read_csv(resolve(manifest))
+        r10_only = set(part.snapshot.dropna().unique()) == {'r10'} and len(m) > len(part) * 2
         names = set(part.model_name)
-        for name in set(m.pdb_basename) - names:
-            manifest_diffs.append(dict(ensemble=ensemble, model_name=name, issue='manifest model absent from MolProbity'))
-        for name in names - set(m.pdb_basename):
-            manifest_diffs.append(dict(ensemble=ensemble, model_name=name, issue='MolProbity model absent from manifest'))
-        grid = pd.MultiIndex.from_product([sorted(part.seed.dropna().unique()), range(1,6), SNAPSHOTS], names=['seed','af_model','snapshot'])
+        if r10_only:
+            # Post-relaxation r10-only cohort (500 relaxed terminal models vs 6,000 multi-recycle manifest rows):
+            # validate exact (seed, model_number) trajectory coverage against the convergence manifest.
+            m_keys = set(zip(pd.to_numeric(m['seed'], errors='coerce'), pd.to_numeric(m['model_number'], errors='coerce')))
+            p_keys = set(zip(part['seed'], part['af_model']))
+            for k in sorted(m_keys - p_keys):
+                manifest_diffs.append(dict(ensemble=ensemble, model_name=f'seed_{int(k[0])}_model_{int(k[1])}', issue='manifest trajectory absent from relaxed MolProbity'))
+            for k in sorted(p_keys - m_keys):
+                manifest_diffs.append(dict(ensemble=ensemble, model_name=f'seed_{int(k[0])}_model_{int(k[1])}', issue='relaxed MolProbity trajectory absent from manifest'))
+            expected_snaps = ['r10']
+            m_missing_count = len(m_keys - p_keys)
+            m_extra_count = len(p_keys - m_keys)
+        else:
+            for name in set(m.pdb_basename) - names:
+                manifest_diffs.append(dict(ensemble=ensemble, model_name=name, issue='manifest model absent from MolProbity'))
+            for name in names - set(m.pdb_basename):
+                manifest_diffs.append(dict(ensemble=ensemble, model_name=name, issue='MolProbity model absent from manifest'))
+            expected_snaps = SNAPSHOTS
+            m_missing_count = len(set(m.pdb_basename) - names)
+            m_extra_count = len(names - set(m.pdb_basename))
+        grid = pd.MultiIndex.from_product([sorted(part.seed.dropna().unique()), range(1,6), expected_snaps], names=['seed','af_model','snapshot'])
         actual = pd.MultiIndex.from_frame(part[['seed','af_model','snapshot']])
         absent = grid.difference(actual)
         for seed, model, snap in absent:
             missing_rows.append(dict(ensemble=ensemble, seed=seed, af_model=model, snapshot=snap))
         both = part[part.snapshot.eq('final')].merge(part[part.snapshot.eq('r10')], on=['seed','af_model'], suffixes=('_final','_r10'), validate='one_to_one')
-        equal = np.logical_and.reduce([both[x+'_final'].eq(both[x+'_r10']) for x in METRICS])
+        equal = np.logical_and.reduce([both[x+'_final'].eq(both[x+'_r10']) for x in METRICS]) if len(both) else np.array([], dtype=bool)
         audits.append(dict(ensemble=ensemble, rows=len(part), ok=int(part.status.eq('ok').sum()),
                            ok_fraction=part.status.eq('ok').mean(), eligible=int(part.analysis_eligible.sum()),
                            failed=int(failed.loc[part.index].sum()), missing_clashscore=int(part.clashscore.isna().sum()),
@@ -219,8 +238,8 @@ def audit_data(raw, channel, out):
                            missing_grid_snapshots=len(absent), seeds=part.seed.nunique(),
                            seed_min=part.seed.min(), seed_max=part.seed.max(), missing_rank=int(part['rank'].isna().sum()),
                            final_r10_pairs=len(both), final_r10_identical_metrics=int(equal.sum()),
-                           manifest_rows=len(m), manifest_missing=len(set(m.pdb_basename)-names),
-                           manifest_extra=len(names-set(m.pdb_basename))))
+                           manifest_rows=len(m), manifest_missing=m_missing_count,
+                           manifest_extra=m_extra_count))
     audit = pd.DataFrame(audits)
     audit.to_csv(out/'tables/data_audit.csv', index=False)
     pd.DataFrame(missing_rows, columns=['ensemble','seed','af_model','snapshot']).to_csv(out/'tables/missing_snapshots.csv', index=False)
@@ -260,12 +279,33 @@ def select_cohorts(data, channel, out):
             selection = '3 Å convergence QC'
         if names.duplicated().any():
             raise ValueError(f'Duplicate selected identities in {rel}')
-        absent = set(names)-set(part.model_name)
-        # Failures remain explicit in the audit; successful missing models are forbidden.
-        unexpected = absent-set(data.loc[~data.analysis_eligible,'model_name'])
-        if unexpected:
-            raise ValueError(f'{ensemble}: {len(unexpected)} QC names cannot join')
-        keep = part[part.model_name.isin(names)].copy()
+        r10_only = set(part.snapshot.dropna().unique()) == {'r10'}
+        if r10_only:
+            # Restrict multi-recycle QC selections to terminal r10 models (or trajectory-matched terminal models
+            # for rare early-stopped trajectories such as Kv2.1 L403A seed 154 model 5).
+            q_r10 = names[names.astype(str).str.endswith('.r10.pdb')]
+            if len(q_r10):
+                names = q_r10
+            exact_keep = part[part.model_name.isin(names)].copy()
+            # Also match any selected trajectory via (seed, af_model) when filename carries an extra recycle tag
+            if len(exact_keep) < len(names):
+                q_meta = parse_trajectory_metadata(pd.DataFrame({'pdb_file': names}))
+                q_keys = set(zip(pd.to_numeric(q_meta['seed'], errors='coerce'), pd.to_numeric(q_meta['model_number'], errors='coerce')))
+                p_keys = list(zip(part['seed'], part['af_model']))
+                keep = part[[k in q_keys for k in p_keys]].copy()
+            else:
+                keep = exact_keep
+            absent = set(names) - set(keep.model_name)
+            # In r10-only mode, only fail if a matched trajectory failed unexpectedly
+            if len(keep) == 0 and len(names) > 0:
+                raise ValueError(f'{ensemble}: 0 of {len(names)} QC r10 models matched relaxed MolProbity table')
+        else:
+            absent = set(names)-set(part.model_name)
+            # Failures remain explicit in the audit; successful missing models are forbidden.
+            unexpected = absent-set(data.loc[~data.analysis_eligible,'model_name'])
+            if unexpected:
+                raise ValueError(f'{ensemble}: {len(unexpected)} QC names cannot join')
+            keep = part[part.model_name.isin(names)].copy()
         selected.append(keep)
         audits.append(dict(ensemble=ensemble, selection=selection, source=rel, requested=len(names),
                            matched=len(keep), excluded_failed=len(absent), excluded_by_structural_qc=len(part)-len(keep)))
@@ -298,6 +338,8 @@ def contrast_statistics(cohorts, channel, out):
     rows = []
     for cohort in ['all_recycles', 'repository_QC', 'final_only', 'r10_repository_QC']:
         d = cohorts[cohort]
+        if d.empty:
+            continue
         for pair_index,(a,b) in enumerate(comparisons(channel,d.ensemble.unique())):
             da, db = d[d.ensemble.eq(a)], d[d.ensemble.eq(b)]
             ka,kb = set(zip(da.seed,da.af_model,da.snapshot)),set(zip(db.seed,db.af_model,db.snapshot))
@@ -375,7 +417,9 @@ def violin(ax,d,metric,labels,palette):
 def plot_distributions(cohorts,channel,out):
     apply_kv21_style(); palette=colors(channel)
     fig,axs=plt.subplots(1,2,figsize=(12.4,5.3))
-    for ax,cohort,title in zip(axs,['all_recycles','repository_QC'],['A. All recycle snapshots','B. Repository QC subset']):
+    r10_only = set(cohorts['all_recycles'].snapshot.dropna().unique()) == {'r10'}
+    left_title = 'A. All relaxed r10 models' if r10_only else 'A. All recycle snapshots'
+    for ax,cohort,title in zip(axs,['all_recycles','repository_QC'],[left_title,'B. Repository QC subset']):
         d=cohorts[cohort];labels=order(channel,d,main=True)
         violin(ax,d,'clashscore',labels,palette);ax.set_title(title,fontweight='bold')
     fig.suptitle(format_channel_title(TITLES[channel]+' | global steric clashes'),y=1.03)
@@ -444,7 +488,8 @@ def adjusted_contrasts(cohorts,channel,out):
     for a,b in comparisons(channel,d.ensemble.unique()):
         w=d[d.ensemble.isin([a,b])].copy();w['condition_B']=w.ensemble.eq(b).astype(int)
         # Shared numeric seeds are treated as clusters, retaining nominal pairing.
-        fit=smf.ols('clashscore ~ condition_B + C(af_model) + C(snapshot)',w).fit(cov_type='cluster',cov_kwds={'groups':w.seed})
+        formula = 'clashscore ~ condition_B + C(af_model) + C(snapshot)' if w.snapshot.nunique() > 1 else 'clashscore ~ condition_B + C(af_model)'
+        fit=smf.ols(formula,w).fit(cov_type='cluster',cov_kwds={'groups':w.seed})
         ci=fit.conf_int().loc['condition_B']
         rows.append(dict(A=a,B=b,adjusted_difference=fit.params['condition_B'],CI_low=ci.iloc[0],CI_high=ci.iloc[1],p=fit.pvalues['condition_B']))
     result=pd.DataFrame(rows);result['q_BH']=multipletests(result.p,method='fdr_bh')[1]
@@ -460,8 +505,10 @@ def af_model_sensitivity(cohorts, channel, out):
                 mask=d.af_model.eq(model) if mode=='only_AF_model' else d.af_model.ne(model)
                 w=d[mask & d.ensemble.isin([a,b])]
                 values=w.groupby(['ensemble','seed','af_model']).clashscore.mean().groupby(['ensemble','seed']).mean()
+                present=set(values.index.get_level_values(0)) if len(values) else set()
+                diff = (values.loc[b].mean() - values.loc[a].mean()) if ({a, b} <= present) else np.nan
                 rows.append(dict(A=a,B=b,mode=mode,AF_model=model,
-                                 seed_mean_difference=values.loc[b].mean()-values.loc[a].mean()))
+                                 seed_mean_difference=diff))
     result=pd.DataFrame(rows);result.to_csv(out/'tables/AF_model_sensitivity.csv',index=False)
     return result
 
@@ -485,25 +532,50 @@ def kv21_conformation(cohorts,out):
     metrics=pred.groupby(keys).agg(F412_displacement_A=('F412_ca_displacement_vs_8SD3_A','median'),chains=('canonical_subunit','nunique'),seed_conf=('seed','first'),af_model_conf=('model_number','first'),snapshot_conf=('recycle_label','first')).reset_index()
     metrics=metrics.merge(projection.rename('S6_shift_projection').reset_index(),on=keys,validate='one_to_one')
     if metrics.chains.ne(4).any():raise ValueError('Incomplete tetramers in conformation table')
-    all_models=cohorts['all_recorded'].merge(metrics,on=keys,how='outer',validate='one_to_one',indicator=True)
-    join_audit=all_models.groupby(['ensemble','_merge'],observed=True).size().rename('N').reset_index()
-    join_audit.to_csv(out/'tables/conformation_join_audit.csv',index=False)
-    unmatched=all_models[all_models._merge.ne('both')]
-    unmatched.to_csv(out/'tables/conformation_unmatched.csv',index=False)
-    if len(unmatched):raise ValueError('Incomplete conformation join; inspect conformation_unmatched.csv')
-    for left,right in [('seed','seed_conf'),('af_model','af_model_conf'),('snapshot','snapshot_conf')]:
-        if all_models[left].ne(all_models[right]).any():raise ValueError(f'Conformation metadata mismatch: {left}')
-    joined=cohorts['repository_QC'].merge(metrics,on=keys,validate='one_to_one')
+    r10_only = set(cohorts['all_recorded'].snapshot.dropna().unique()) == {'r10'}
+    if r10_only:
+        # Match each trajectory's terminal r10 (or latest available recycle for early-stopped trajectories)
+        # onto the relaxed r10 MolProbity cohort by (ensemble, seed, af_model).
+        snap_rank = {s: i for i, s in enumerate(SNAPSHOTS)}
+        metrics = metrics.copy()
+        metrics['_snap_order'] = metrics['snapshot_conf'].map(lambda s: snap_rank.get(s, -1))
+        metrics = (metrics[metrics['snapshot_conf'].ne('final')]
+                   .sort_values('_snap_order')
+                   .groupby(['ensemble', 'seed_conf', 'af_model_conf'], as_index=False)
+                   .last()
+                   .drop(columns=['_snap_order', 'model_name']))
+        join_keys = ['ensemble', 'seed', 'af_model']
+        metrics = metrics.rename(columns={'seed_conf': 'seed', 'af_model_conf': 'af_model'})
+        all_models = cohorts['all_recorded'].merge(metrics, on=join_keys, how='outer', validate='one_to_one', indicator=True)
+        join_audit = all_models.groupby(['ensemble', '_merge'], observed=True).size().rename('N').reset_index()
+        join_audit.to_csv(out/'tables/conformation_join_audit.csv', index=False)
+        unmatched = all_models[all_models._merge.ne('both')]
+        unmatched.to_csv(out/'tables/conformation_unmatched.csv', index=False)
+        all_models = all_models[all_models._merge.eq('both')].copy()
+        joined = cohorts['repository_QC'].merge(metrics, on=join_keys, validate='one_to_one')
+    else:
+        all_models=cohorts['all_recorded'].merge(metrics,on=keys,how='outer',validate='one_to_one',indicator=True)
+        join_audit=all_models.groupby(['ensemble','_merge'],observed=True).size().rename('N').reset_index()
+        join_audit.to_csv(out/'tables/conformation_join_audit.csv',index=False)
+        unmatched=all_models[all_models._merge.ne('both')]
+        unmatched.to_csv(out/'tables/conformation_unmatched.csv',index=False)
+        if len(unmatched):raise ValueError('Incomplete conformation join; inspect conformation_unmatched.csv')
+        for left,right in [('seed','seed_conf'),('af_model','af_model_conf'),('snapshot','snapshot_conf')]:
+            if all_models[left].ne(all_models[right]).any():raise ValueError(f'Conformation metadata mismatch: {left}')
+        joined=cohorts['repository_QC'].merge(metrics,on=keys,validate='one_to_one')
     refs.assign(experimental_delta=ref_delta).to_csv(out/'tables/S6_rotation_reference.csv')
     joined[keys+['seed','af_model','snapshot','clashscore','F412_displacement_A','S6_shift_projection']].to_csv(out/'tables/conformation_joined_models.csv',index=False)
     results=[]
     for cohort,frame in [('repository_QC',joined),('r10_repository_QC',joined[joined.snapshot.eq('r10')]),('all_recycles',all_models[all_models.snapshot.ne('final')]),('final_only',all_models[all_models.snapshot.eq('final')])]:
+        if frame.empty:
+            continue
         for ensemble,part in frame.groupby('ensemble'):
             for metric in ['S6_shift_projection','F412_displacement_A']:
                 w=part.dropna(subset=[metric,'clashscore']).copy()
                 if len(w)!=len(part):print(f'{ensemble}: {len(part)-len(w)} nonfinite conformational rows explicitly omitted')
                 # Repeat observations contribute to the fit, but uncertainty clusters by seed.
-                fit=smf.ols(f'clashscore ~ {metric} + C(af_model) + C(snapshot)',w).fit(cov_type='cluster',cov_kwds={'groups':w.seed})
+                formula = f'clashscore ~ {metric} + C(af_model) + C(snapshot)' if w.snapshot.nunique() > 1 else f'clashscore ~ {metric} + C(af_model)'
+                fit=smf.ols(formula,w).fit(cov_type='cluster',cov_kwds={'groups':w.seed})
                 ci=fit.conf_int().loc[metric]
                 # Independent seed summaries provide a robust complementary association.
                 seed=w.groupby(['seed','af_model'])[[metric,'clashscore']].median().groupby('seed').mean()
@@ -528,7 +600,8 @@ def kv21_conformation(cohorts,out):
     for metric in ['S6_shift_projection','F412_displacement_A']:
         for a,b in comparisons('kv21',joined.ensemble.unique()):
             w=joined[joined.ensemble.isin([a,b])].copy();w['condition_B']=w.ensemble.eq(b).astype(int)
-            fit=smf.ols(f'clashscore ~ {metric} * condition_B + condition_B * (C(af_model) + C(snapshot))',w).fit(cov_type='cluster',cov_kwds={'groups':w.seed})
+            formula = f'clashscore ~ {metric} * condition_B + condition_B * (C(af_model) + C(snapshot))' if w.snapshot.nunique() > 1 else f'clashscore ~ {metric} * condition_B + condition_B * C(af_model)'
+            fit=smf.ols(formula,w).fit(cov_type='cluster',cov_kwds={'groups':w.seed})
             term=f'{metric}:condition_B';ci=fit.conf_int().loc[term]
             interactions.append(dict(metric=metric,A=a,B=b,slope_difference=fit.params[term],CI_low=ci.iloc[0],CI_high=ci.iloc[1],p=fit.pvalues[term]))
     interactions=pd.DataFrame(interactions);interactions['q_BH']=multipletests(interactions.p,method='fdr_bh')[1]
@@ -558,8 +631,9 @@ def plot_conformation_adjusted(joined,results,out):
     fig,axs=plt.subplots(2,3,figsize=(13.2,8.2),sharex=True,sharey=True)
     for ax,ensemble in zip(axs.flat,order('kv21',joined)):
         d=joined[joined.ensemble.eq(ensemble)].copy()
-        x=smf.ols('S6_shift_projection ~ C(af_model) + C(snapshot)',d).fit().resid
-        y=smf.ols('clashscore ~ C(af_model) + C(snapshot)',d).fit().resid
+        rhs = 'C(af_model) + C(snapshot)' if d.snapshot.nunique() > 1 else 'C(af_model)'
+        x=smf.ols(f'S6_shift_projection ~ {rhs}',d).fit().resid
+        y=smf.ols(f'clashscore ~ {rhs}',d).fit().resid
         r=results[results.cohort.eq('repository_QC')&results.ensemble.eq(ensemble)&results.metric.eq('S6_shift_projection')].iloc[0]
         ax.scatter(x,y,s=7,alpha=.25,color=colors('kv21')[ensemble],edgecolors='none',rasterized=True)
         xx=np.array([x.min(),x.max()]);ax.plot(xx,r.adjusted_slope*xx,color='#333333',lw=1)

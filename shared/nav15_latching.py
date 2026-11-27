@@ -258,7 +258,7 @@ def plot_shortest_engagement_contacts(
     experimental_distances,
     ensemble_colors,
 ):
-    """Plot direct terminal-atom contacts with a matched summary distribution.
+    """Plot direct side-chain-heavy contacts with a matched summary distribution.
 
     When either ensemble lacks the two flanking motif contacts required for the
     whole-motif minimum, the violin falls back to the central IFM/QQQ residue
@@ -290,12 +290,12 @@ def plot_shortest_engagement_contacts(
             zorder=10, label=f"{pdb_id} | WT IFM reference",
         )
     axis.set_xlabel(
-        "Central Phe CZ / Gln NE2–N1659 Asn ND2\n"
-        "terminal side-chain distance (Å)"
+        "Central Phe/Gln–N1659 Asn\n"
+        "side-chain-heavy minimum distance (Å)"
     )
     axis.set_ylabel(
-        "Central Phe CZ / Gln NE2–N1765 Asn ND2\n"
-        "terminal side-chain distance (Å)"
+        "Central Phe/Gln–N1765 Asn\n"
+        "side-chain-heavy minimum distance (Å)"
     )
     axis.grid(color="#EEE9F2", linewidth=0.45, alpha=0.65)
     whole_motif_available = (
@@ -330,15 +330,15 @@ def plot_shortest_engagement_contacts(
     axes[1].set_xlabel("Ensemble")
     axes[1].set_ylabel(
         (
-            "Whole IFM/QQQ motif–N1659\nminimum terminal-atom distance (Å)"
+            "Whole IFM/QQQ motif–N1659\nminimum side-chain-heavy distance (Å)"
             if whole_motif_available
-            else "Central IFM/QQQ residue–N1659\nterminal-atom distance (Å)"
+            else "Central IFM/QQQ residue–N1659\nside-chain-heavy distance (Å)"
         )
     )
     axes[1].tick_params(axis="x", rotation=18)
     axes[1].grid(axis="y", color="#EEE9F2", linewidth=0.45, alpha=0.65)
     figure.suptitle(
-        r"$\mathrm{Na}_{\mathrm{V}}1.5$ | terminal-atom IFM engagement | "
+        r"$\mathrm{Na}_{\mathrm{V}}1.5$ | side-chain-heavy IFM engagement | "
         f"{ensemble_a.replace(' | ', ' ')} vs {ensemble_b.replace(' | ', ' ')}",
         x=0.5, ha="center", fontsize=14, weight="bold",
     )

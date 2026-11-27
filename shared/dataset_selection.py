@@ -171,9 +171,12 @@ def kv21_active_rmsd_path(repo_root: str | Path, condition: str = "WT") -> Path:
     return Path(str(_kv21_active_manifest_row(repo_root, condition)["rmsd_relpath"]))
 
 
-def kv21_active_contact_path(repo_root: str | Path, condition: str = "WT") -> Path:
-    """Return the registered contact table for the corrected cohort."""
-    return Path(str(_kv21_active_manifest_row(repo_root, condition)["contact_relpath"]))
+def kv21_active_contact_path(repo_root: str | Path, condition: str = "WT") -> Path | None:
+    """Return the registered contact table for the corrected cohort, or None if unset."""
+    value = _kv21_active_manifest_row(repo_root, condition).get("contact_relpath")
+    if pd.isna(value) or not str(value).strip():
+        return None
+    return Path(str(value).strip())
 
 
 def _read_csv_resolving_local_lfs(path: Path) -> pd.DataFrame:
@@ -190,12 +193,12 @@ def _companion_extra_path(path: Path) -> Path | None:
     if not name.endswith(".csv"):
         return None
     stem = name[:-4]
-    if "Nav15" in name and stem.endswith("_distances"):
-        return path.with_name(stem + "_extra_ifm.csv")
+    is_nav15 = "nav15" in name.lower()
     if "_all_ok_rmsd_3A" in stem:
-        return path.with_name(stem.replace("_all_ok_rmsd_3A", "_extra_all_ok_rmsd_3A", 1) + ".csv")
+        suffix = "_extra_ifm_all_ok_rmsd_3A" if is_nav15 else "_extra_all_ok_rmsd_3A"
+        return path.with_name(stem.replace("_all_ok_rmsd_3A", suffix, 1) + ".csv")
     if stem.endswith("_distances"):
-        return path.with_name(stem + "_extra.csv")
+        return path.with_name(stem + ("_extra_ifm.csv" if is_nav15 else "_extra.csv"))
     return None
 
 

@@ -3,7 +3,8 @@
 
 The model numbering is the sequence-verified AlphaFold numbering used by the
 publication tables: IFM F/Q1170 to N1343 and N1449. Shortest distances use
-non-hydrogen atoms and the companion C-alpha columns use the named C-alpha
+side-chain/distal non-hydrogen atoms (backbone ``N``, ``CA``, ``C``, ``O``, and
+``OXT`` are excluded) and the companion C-alpha columns use the named C-alpha
 atoms. The script has no dependency on a cluster-only analysis package.
 """
 
@@ -12,9 +13,16 @@ from __future__ import annotations
 import argparse
 import csv
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from shared.atom_selection import is_side_chain_non_hydrogen_atom
 
 
 def parse_pdb(path: Path, chain: str) -> tuple[dict[tuple[str, int], np.ndarray], dict[tuple[str, int], np.ndarray]]:
@@ -33,7 +41,7 @@ def parse_pdb(path: Path, chain: str) -> tuple[dict[tuple[str, int], np.ndarray]
                 xyz = np.array([float(line[30:38]), float(line[38:46]), float(line[46:54])])
             except (IndexError, ValueError):
                 continue
-            if element.upper() != "H":
+            if is_side_chain_non_hydrogen_atom(atom, element):
                 heavy.setdefault(key, []).append(xyz)
             if atom == "CA":
                 ca[key] = xyz

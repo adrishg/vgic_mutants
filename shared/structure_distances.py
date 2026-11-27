@@ -10,6 +10,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .atom_selection import is_side_chain_non_hydrogen_atom
+
 
 def read_ca_atoms(path: str | Path, chain: str | None = None):
     """Return Cα coordinates keyed by ``(chain, residue_number)``."""
@@ -103,7 +105,9 @@ def read_residue_heavy_atoms(path: str | Path, chain: str = "A"):
                 continue
             atom_name = line[12:16].strip()
             element = line[76:78].strip() or atom_name[0]
-            if element.upper() == "H" or line[16] not in (" ", "A"):
+            if line[16] not in (" ", "A"):
+                continue
+            if not is_side_chain_non_hydrogen_atom(atom_name, element):
                 continue
             key = (line[17:20].strip(), int(line[22:26]))
             residues.setdefault(key, []).append(
@@ -121,7 +125,9 @@ def read_named_heavy_atoms(path: str | Path, chain: str = "A"):
                 continue
             atom_name = line[12:16].strip()
             element = line[76:78].strip() or atom_name[0]
-            if element.upper() == "H" or line[16] not in (" ", "A"):
+            if line[16] not in (" ", "A"):
+                continue
+            if not is_side_chain_non_hydrogen_atom(atom_name, element):
                 continue
             key = (
                 line[17:20].strip(),

@@ -34,11 +34,11 @@ from analysis.statistics_revision.scripts.run_seed_block_revision import (  # no
     add_metadata,
     read_csv,
 )
+from shared.atom_selection import BACKBONE_ATOMS  # noqa: E402
 
 
 HF_REPO = "adrishgz/vgic-mutant-structural-ensembles"
 HF_PREFIX = "data/Cav1.2/G406R"
-BACKBONE_ATOMS = frozenset({"N", "CA", "C", "O", "OXT"})
 RULES = {
     "all_non_hydrogen_atoms": lambda name: True,
     "side_chain_non_hydrogen_atoms": lambda name: name not in BACKBONE_ATOMS,

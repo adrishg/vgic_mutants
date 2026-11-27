@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Generate a shard of full-tetramer Kv2.1 distance tables.
 
-The existing Kv2.1 CSV headers are the schema.  Both shortest-heavy-atom and
-C-alpha columns are parsed directly from those headers, including chain labels,
+The existing Kv2.1 CSV headers are the schema. Both shortest side-chain/distal
+heavy-atom and C-alpha columns are parsed directly from those headers,
+including chain labels,
 so the generated table retains the historical column order and all A-D and
 inter-subunit measurements.  Shards are independent and can be concatenated
 after successful completion.
@@ -15,12 +16,19 @@ import csv
 import math
 import os
 import re
+import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from pathlib import Path
 
 import numpy as np
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from shared.atom_selection import is_side_chain_non_hydrogen_atom
 
 
 SHORT = re.compile(r"^shortest_([A-Z]{3})(\d+)([A-Z])-([A-Z]{3})(\d+)([A-Z])$")
@@ -52,7 +60,7 @@ def parse_pdb(path: Path):
             except (IndexError, ValueError):
                 continue
             key = (chain, residue, number)
-            if element.upper() != "H":
+            if is_side_chain_non_hydrogen_atom(atom, element):
                 heavy.setdefault(key, []).append(xyz)
             if atom == "CA":
                 ca[key] = xyz
@@ -74,7 +82,8 @@ def calculate_row(path: Path) -> tuple[list[str], int]:
         second = coordinates.get((chain_b, res_b, num_b))
         if first is None or second is None:
             row.append("")
-            missing += 1
+            if kind == "ca" or res_a != "GLY" and res_b != "GLY":
+                missing += 1
         elif kind == "ca":
             row.append(f"{math.dist(first, second):.2f}".rstrip("0").rstrip("."))
         else:

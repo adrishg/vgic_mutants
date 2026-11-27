@@ -4,8 +4,9 @@
 This generator reuses the current distance-table headers so
 the new masked ensembles have identical main and extra measurement columns.
 Distances are calculated on chain A from all ``*.pdb`` files below the input
-directory.  Shortest distances use non-hydrogen atoms; C-alpha distances use
-the named residue C-alpha atoms.
+directory. Shortest distances use side-chain/distal non-hydrogen atoms
+(backbone ``N``, ``CA``, ``C``, ``O``, and ``OXT`` are excluded); C-alpha
+distances use the named residue C-alpha atoms.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import csv
 import math
 import os
 import re
+import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
@@ -22,6 +24,12 @@ from pathlib import Path
 from typing import Iterable
 
 import numpy as np
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from shared.atom_selection import is_side_chain_non_hydrogen_atom
 
 
 SHORT_PATTERN = re.compile(r"^shortest_([A-Z]{3})(\d+)-([A-Z]{3})(\d+)$")
@@ -52,7 +60,7 @@ def parse_pdb(path: Path, chain: str) -> tuple[dict[tuple[str, int], np.ndarray]
                 )
             except (IndexError, ValueError):
                 continue
-            if element.upper() != "H":
+            if is_side_chain_non_hydrogen_atom(atom, element):
                 heavy.setdefault(residue, []).append(xyz)
             if atom == "CA":
                 ca[residue] = xyz
@@ -74,7 +82,8 @@ def calculate_row(path: Path, chain: str) -> tuple[list[str], int]:
         second = coordinates.get((residue_b, number_b))
         if first is None or second is None:
             row.append("")
-            missing += 1
+            if kind == "ca" or residue_a != "GLY" and residue_b != "GLY":
+                missing += 1
         elif kind == "ca":
             row.append(f"{math.dist(first, second):.2f}".rstrip("0").rstrip("."))
         else:

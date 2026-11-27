@@ -193,3 +193,100 @@ def plot_g406r_screen_and_contacts(root):
              ha="center", fontsize=9)
     fig.tight_layout(rect=(0, .10, 1, .91))
     return denominators, fig
+
+
+def plot_g406r_screen_and_contacts_from_frames(frames):
+    """Plot the G406R screen and contacts from the frames used by a notebook.
+
+    This is the input-driven counterpart to ``plot_g406r_screen_and_contacts``.
+    It prevents a notebook from displaying a figure backed by a stale checked-in
+    summary after the distance tables have been regenerated.
+    """
+    rows = []
+    screen_partners = (
+        "PHE1519", "VAL1520", "ALA1521", "VAL1522", "ILE1523", "MET1524",
+        "ASP1525", "ASN1526", "PHE1527", "ASP1528", "TYR1529", "LEU1530",
+        "THR1531", "ARG1532", "ASP1533", "TRP1534", "SER1535",
+    )
+    for protocol, frame in frames.items():
+        columns = [f"shortest_ARG406-{partner}" for partner in screen_partners]
+        missing = [column for column in columns if column not in frame]
+        if missing:
+            raise KeyError(f"{protocol} G406R frame missing screen columns: {missing}")
+        numeric = frame[columns].apply(pd.to_numeric, errors="coerce")
+        valid = numeric.notna().all(axis=1)
+        passed = valid & ~numeric.lt(2.0).any(axis=1)
+        rows.append({
+            "protocol": protocol,
+            "partner_residue": "screen_only",
+            "unconditional_pass_fraction": float(passed.mean()),
+        })
+        for partner in ("ASP1528", "ASP1533"):
+            contact = pd.to_numeric(
+                frame[f"shortest_ARG406-{partner}"], errors="coerce"
+            ).le(4.0)
+            numerator = int((passed & contact).sum())
+            denominator = int(passed.sum())
+            rows.append({
+                "protocol": protocol,
+                "partner_residue": partner,
+                "unconditional_pass_fraction": float(passed.mean()),
+                "conditional_contact_numerator": numerator,
+                "conditional_contact_denominator": denominator,
+                "conditional_contact_fraction": (
+                    numerator / denominator if denominator else np.nan
+                ),
+                "unconditional_pass_and_contact_fraction": float(
+                    numerator / len(frame) if len(frame) else np.nan
+                ),
+            })
+    denominators = pd.DataFrame(rows)
+    fig, (screen_ax, contact_ax) = plt.subplots(
+        1, 2, figsize=(10.5, 5.4), sharey=True
+    )
+    colors = [CAV12_PALETTE["G406R_VAN"], CAV12_PALETTE["G406R_HM"]]
+    protocols = ("vanilla", "masked")
+    screen_rows = denominators[denominators.partner_residue.eq("screen_only")].set_index("protocol")
+    screen_values = 100 * screen_rows.loc[list(protocols), "unconditional_pass_fraction"].to_numpy(float)
+    screen_ax.bar([0, 1], screen_values, color=colors, width=.62)
+    for x, value in enumerate(screen_values):
+        screen_ax.text(x, value + 2, f"{value:.1f}%", ha="center", fontweight="bold")
+    screen_ax.set(
+        xticks=[0, 1], xticklabels=["vanilla", "masked"],
+        ylabel="Fraction of retained snapshots (%)",
+        title="A. Passed explicit R406 side-chain\noverlap screen",
+    )
+    x = np.arange(2)
+    width = .36
+    contact_rows = denominators[denominators.partner_residue.isin(["ASP1528", "ASP1533"])]
+    contact_values = np.array([
+        contact_rows[contact_rows.protocol.eq(protocol)].set_index("partner_residue")
+        .loc[["ASP1528", "ASP1533"], "conditional_contact_fraction"].to_numpy(float)
+        for protocol in protocols
+    ]) * 100
+    for offset, values, label, color in zip(
+        (-width / 2, width / 2), contact_values, protocols, colors
+    ):
+        contact_ax.bar(x + offset, values, width, label=label, color=color)
+        protocol_rows = contact_rows[contact_rows.protocol.eq(label)].set_index("partner_residue")
+        for xx, value, partner in zip(x + offset, values, ("ASP1528", "ASP1533")):
+            numerator = int(protocol_rows.loc[partner, "conditional_contact_numerator"])
+            denominator = int(protocol_rows.loc[partner, "conditional_contact_denominator"])
+            contact_ax.text(xx, value + 1.2, f"{value:.1f}%\n({numerator}/{denominator})", ha="center", fontsize=8)
+    contact_ax.set(
+        xticks=x, xticklabels=["R406–D1528", "R406–D1533"],
+        title="B. Within-4 Å proximity\namong screen-passing snapshots",
+    )
+    contact_ax.legend(title="Protocol", frameon=False)
+    for axis in (screen_ax, contact_ax):
+        axis.set_ylim(0, 82)
+        sns.despine(ax=axis)
+    fig.suptitle("Cav1.2 | G406R | overlap screen and conditional proximity", fontweight="bold")
+    fig.text(
+        .5, .025,
+        "Passing means none of the 17 common side-chain-heavy R406-centered distances was <2 Å. "
+        "Conditional contact fractions use only pass snapshots.",
+        ha="center", fontsize=9,
+    )
+    fig.tight_layout(rect=(0, .10, 1, .91))
+    return denominators, fig

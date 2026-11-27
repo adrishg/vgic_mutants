@@ -5,7 +5,8 @@ Run:  python -B pipeline/screen.py --config datasets/<dataset>/<dataset>.toml
 It runs after step 1 (`build_dv.py`) and before step 2 (`region_dv.py`), which then uses the kept
 models only.
 
-Each model (one prediction at one recycle) is judged on its own, at every recycle except 0 (D-063
+Each model (one prediction at one recycle) is judged on its own, at every recycle from
+[screen] first_recycle upward (default 1, which leaves recycle 0 unjudged; D-063
 3h). The checks, exactly as first built and validated (D-063, "Decision"; thresholds fixed here, 3d):
 1. wiring: every voltage sensor (S1 start to S4 end) touches the pore domain (S5 start to S6 end)
    it should: that pore domain has strictly more Cα pairs within 8 Å than any other (ties and no
@@ -41,8 +42,8 @@ cut out by the config's segments. The screen works on four-fold channels only (3
 
 Writes <output>/screen/: verdicts.csv (one row per model: each check's value and result, whether the
 user named the prediction, the first failing reason, kept), summary.json (kept per condition, recycle
-and network; removed per condition, recycle, network and reason; the named predictions; the
-structure's missing residues), manifest.json (written last: the settings, the reference, checksums of
+and network; removed per condition, recycle, network and reason; the named predictions; the models the
+screen could not judge at all, with their errors; the structure's missing residues), manifest.json (written last: the settings, the reference, checksums of
 step 1's files and of verdicts.csv, and of this file's code, so step 2 can tell whether the screen is
 up to date) and screen.log. Running the screen removes step 2's results, which belonged to the old
 verdicts.
@@ -75,6 +76,8 @@ LINKER, FILTER = ELEMENTS.index("linker"), ELEMENTS.index("filter")
 PARTS = (*ELEMENTS, "vsd", "pd", "s5", "s6")              # every coordinate set a subunit holds
 STEP1_FILES = ("dv.csv", "sites.csv", "coords.npy")
 SCREEN_FILES = ("manifest.json", "verdicts.csv", "summary.json", "screen.log")
+CHECK_FAILED = "not_judged"       # the screen could not judge the model at all, as against failing a check
+ERRORS_LOGGED = 20                # how many of those to spell out in the log; summary.json holds them all
 
 
 class ScreenError(Exception):
@@ -530,9 +533,10 @@ def _build(conf: Config, folder: Path, log: Log) -> dict:
     dv, us = step1["dv"], np.array(step1["us"])
     n_chains = len(conf.model_chains)
     X = step1.pop("coords").astype(np.float64).reshape(len(dv), n_chains, len(us), 3)
-    screened = np.nonzero((dv.recycle >= 1).to_numpy())[0]
+    first = settings.first_recycle
+    screened = np.nonzero((dv.recycle >= first).to_numpy())[0]
     if len(screened) == 0:
-        raise ScreenError("step 1's results hold no model after recycle 0; there is nothing to screen")
+        raise ScreenError(f"step 1's results hold no model at recycle {first} or later; there is nothing to screen")
     present = set(zip(dv.condition, dv.model.astype(int), dv.seed.astype(int)))
     named = {(c, m, s): r for c, m, s, r in settings.omitted}
     absent = sorted(set(named) - present)
@@ -557,16 +561,37 @@ def _build(conf: Config, folder: Path, log: Log) -> dict:
         log(f"  no structure in the config: running {run} on each model itself; not run: "
             f"{[c for c in on if c in NEED_REFERENCE]} (D-072)")
 
-    rows = []
+    rows, failed = [], []
     for i in screened:
         key = (dv.condition.iloc[i], int(dv.model.iloc[i]), int(dv.seed.iloc[i]))
-        v = judge(split(X[i], us, conf.segments))
-        reason = "named" if key in named else next((c for c in run if not v[f"{c}_ok"]), "")
+        subs = split(X[i], us, conf.segments)
         row = {"condition": key[0], "model": key[1], "seed": key[2], "recycle": int(dv.recycle.iloc[i])}
+        try:
+            v = judge(subs)
+        except Exception as exc:
+            # One model whose coordinates the geometry cannot handle (a NaN reaching the fit in
+            # own_place, say, which raises LinAlgError) used to end the whole run, after hours of work
+            # and with nothing written. Record it as its own verdict instead: the model is removed, the
+            # reason says it was the screen that could not judge it rather than the model that failed a
+            # check, and the run goes on.
+            failed.append({"condition": key[0], "model": key[1], "seed": key[2],
+                           "recycle": int(dv.recycle.iloc[i]), "error": f"{type(exc).__name__}: {exc}"})
+            if len(failed) <= ERRORS_LOGGED:
+                log(f"  WARNING: cannot judge {key[0]} model {key[1]} seed {key[2]} recycle "
+                    f"{int(dv.recycle.iloc[i])}: {type(exc).__name__}: {exc}")
+            for c in CHECKS:
+                row[c], row[f"{c}_ok"] = np.nan, np.nan
+            rows.append({**row, "named": key in named, "reason": CHECK_FAILED, "kept": False})
+            continue
+        reason = "named" if key in named else next((c for c in run if not v[f"{c}_ok"]), "")
         for c in CHECKS:
             row[c], row[f"{c}_ok"] = v.get(c, np.nan), v.get(f"{c}_ok", np.nan)
         rows.append({**row, "named": key in named, "reason": reason, "kept": reason == ""})
     verdicts = pd.DataFrame(rows)
+    if failed:
+        log(f"  {len(failed)} model(s) could not be judged and were removed with reason {CHECK_FAILED!r}"
+            + (f" (the first {ERRORS_LOGGED} are logged above; all of them are in summary.json)"
+               if len(failed) > ERRORS_LOGGED else ""))
 
     if conf.reference is not None:
         reference = {"kind": "reference", "missing_residues": {str(k): v for k, v in ref.missing.items()},
@@ -577,6 +602,7 @@ def _build(conf: Config, folder: Path, log: Log) -> dict:
 
     summary = {"checks_run": run, "checks_not_run": [c for c in CHECKS if c not in run], "reference": reference,
                "models": len(verdicts), "models_kept": int(verdicts.kept.sum()),
+               "models_not_judged": len(failed), "not_judged": failed,
                "kept": {}, "removed": {}, "removed_by_reason": {},
                "named": [{"condition": c, "model": m, "seed": s, "reason": r} for c, m, s, r in settings.omitted]}
     for cond in conf.conditions:

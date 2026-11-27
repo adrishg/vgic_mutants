@@ -214,16 +214,16 @@ def plot_shape_landscape(
             zorder=4,
         )
 
-    markers = ("o", "s", "D", "^", "v", "P")
-    for marker, (_, row) in zip(markers, experimental_metrics.iterrows()):
+    for _, row in experimental_metrics.iterrows():
+        style = NAV15_EXPERIMENTAL_STYLES[row["dataset"]]
         toxin = row["dataset"] == "8T6L"
         ax.scatter(
             row["mean_diagonal_A"],
             row["side_aspect_ratio"],
             s=65 if not toxin else 55,
-            marker=marker,
+            marker=style["marker"],
             facecolor="white" if not toxin else "#F1D8A8",
-            edgecolor="#4A3657" if not toxin else "#8C6D31",
+            edgecolor=style["color"],
             linewidth=1.3,
             zorder=6,
             label=f"{row['dataset']} | {row['state']}",
@@ -237,7 +237,7 @@ def plot_shape_landscape(
     )
     ax.set(
         xlabel="Mean cross-pore diagonal (Å)  |  opening-size proxy",
-        ylabel="Side aspect ratio  |  1 = square; larger = more rectangular",
+        ylabel="Side aspect ratio\n1 = square; larger = more rectangular",
         title=r"$\mathrm{Na}_{\mathrm{V}}1.5$ intracellular gate | pore size and four-domain shape",
     )
     ax.legend(
@@ -309,7 +309,7 @@ def plot_shape_distributions(
     ax.axhline(1.0, color="#8C7A96", linestyle=":", linewidth=1)
     ax.set(
         xlabel="",
-        ylabel="Side aspect ratio  |  1 = square; larger = more rectangular",
+        ylabel="Side aspect ratio\n1 = square; larger = more rectangular",
         title=r"$\mathrm{Na}_{\mathrm{V}}1.5$ intracellular gate | square-to-rectangle distributions",
     )
     ax.tick_params(axis="x", rotation=24)

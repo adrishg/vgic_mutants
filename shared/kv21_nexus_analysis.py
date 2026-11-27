@@ -56,20 +56,48 @@ def _all_ok3_basenames(repo_root: str | Path) -> set[str]:
 
 
 def load_nexus_rmsd(repo_root: str | Path) -> pd.DataFrame:
-    """Load only the RMSD columns needed for the nexus analysis."""
+    """Load only the RMSD columns needed for the nexus analysis.
+
+    Supports both the v3 (``*_core_aligned_rmsd_A``) and v5 relaxed
+    (``*_s1s3_aligned_rmsd_A`` / ``hydrophobic_nexus_pocket_*``) RMSD schemas.
+    """
     root = Path(repo_root)
     source = data_access.resolve(kv21_active_rmsd_path(root, "F412L"))
+    header = set(pd.read_csv(source, nrows=0).columns)
+    meta_cols = [
+        "sequence_condition", "protocol", "pdb_file", "model_path",
+        "reference_id", "analysis_status", "selected_core_postfit_rmsd_A",
+    ]
     chain_columns = [
         f"{region.split('__', 1)[0]}__chain_{chain}__ca__core_aligned_rmsd_A"
         for region in REGIONS.values()
         for chain in CHAINS
     ]
-    usecols = [
-        "sequence_condition", "protocol", "pdb_file", "model_path",
-        "reference_id", "analysis_status", "selected_core_postfit_rmsd_A",
-        *REGIONS.values(), *chain_columns,
-    ]
-    frame = pd.read_csv(source, usecols=usecols)
+    if set(REGIONS.values()).issubset(header) and set(chain_columns).issubset(header):
+        usecols = [*meta_cols, *REGIONS.values(), *chain_columns]
+        frame = pd.read_csv(source, usecols=usecols)
+    else:
+        v5_rename = {
+            "l403_region_398_409__ca__s1s3_aligned_rmsd_A": "l403_region__ca__core_aligned_rmsd_A",
+            "f412_region_407_417__ca__s1s3_aligned_rmsd_A": "f412_region__ca__core_aligned_rmsd_A",
+            **{
+                f"l403_region_398_409__chain_{c}__ca__s1s3_aligned_rmsd_A": f"l403_region__chain_{c}__ca__core_aligned_rmsd_A"
+                for c in CHAINS
+            },
+            **{
+                f"f412_region_407_417__chain_{c}__ca__s1s3_aligned_rmsd_A": f"f412_region__chain_{c}__ca__core_aligned_rmsd_A"
+                for c in CHAINS
+            },
+            **{
+                f"hydrophobic_nexus_pocket_{c}__ca__s1s3_aligned_rmsd_A": f"hydrophobic_nexus__chain_{c}__ca__core_aligned_rmsd_A"
+                for c in CHAINS
+            },
+        }
+        usecols = [*meta_cols, *v5_rename.keys()]
+        frame = pd.read_csv(source, usecols=usecols).rename(columns=v5_rename)
+        nexus_chains = [f"hydrophobic_nexus__chain_{c}__ca__core_aligned_rmsd_A" for c in CHAINS]
+        frame["hydrophobic_nexus__ca__core_aligned_rmsd_A"] = frame[nexus_chains].mean(axis=1)
+
     frame = frame.loc[frame["analysis_status"].eq("ok")].copy()
     allowed = _all_ok3_basenames(root)
     frame = frame.loc[_basename(frame["pdb_file"]).isin(allowed)].copy()
@@ -195,6 +223,51 @@ def _nexus_distance_columns(columns) -> list[str]:
     return selected
 
 
+# Backbone atoms left out of the nexus contact distances (side-chain
+# non-hydrogen definition, the same for models and experimental structures).
+BACKBONE_ATOMS = frozenset({"N", "CA", "C", "O", "OXT"})
+SIDE_CHAIN_PROTOCOL_KEYS = {
+    "vanilla": "vanilla", "masked": "masked_common99_50pct",
+}
+
+
+def _with_side_chain_distances(
+    frame: pd.DataFrame, sequence_key: str, protocol: str, distance_columns
+) -> pd.DataFrame:
+    """Replace the nexus distances by the side-chain-atom tables of 2026-11-22.
+
+    The vanilla (February 2026) and masked (November 2026) distance tables were
+    written with different atom selections. Both cohorts were recomputed on the
+    cluster with one generator (side-chain non-hydrogen atoms); the retained
+    models are still the rows of the final-QC table passed in.
+    """
+    arm = SIDE_CHAIN_PROTOCOL_KEYS[protocol]
+    parts = []
+    for stream in ("main", "extra"):
+        path = data_access.resolve(
+            "kv21/dataDistances/side_chain_20261122/"
+            f"Kv2.1_{sequence_key}_{arm}_nexus_side_chain_{stream}.csv"
+        )
+        part = pd.read_csv(path)
+        part["_model"] = _basename(part["pdb_file"])
+        parts.append(part.drop(columns="pdb_file").set_index("_model"))
+    table = parts[0]
+    extra = parts[1][[c for c in parts[1].columns if c not in table.columns]]
+    table = table.join(extra, how="outer")
+    missing = [c for c in distance_columns if c not in table.columns]
+    if missing:
+        raise KeyError(f"Side-chain table lacks {len(missing)} nexus columns: {missing[:3]}")
+    absent = set(frame["_model"]) - set(table.index)
+    if absent:
+        raise KeyError(
+            f"{len(absent)} retained {sequence_key} {protocol} models are not in "
+            "the side-chain distance table"
+        )
+    replaced = table.loc[frame["_model"], list(distance_columns)].reset_index(drop=True)
+    out = frame[["pdb_file", "_model"]].reset_index(drop=True)
+    return pd.concat([out, replaced], axis=1)
+
+
 def contact_signature(
     repo_root: str | Path,
     sequences: tuple[tuple[str, str], ...] = (("wt", "WT"), ("f412l", "F412L")),
@@ -240,6 +313,9 @@ def contact_signature(
             )
             frame = frame.loc[_basename(frame["pdb_file"]).isin(allowed)]
             frame["_model"] = _basename(frame["pdb_file"])
+            frame = _with_side_chain_distances(
+                frame, sequence_key, protocol, distance_columns
+            )
             for partner_number, partner in {
                 318: "L316 (S4–S5 linker)",
                 331: "L329 (neighboring S5)",
@@ -311,8 +387,10 @@ def experimental_contact_signature(repo_root: str | Path) -> pd.DataFrame:
                 candidates = []
                 for partner_chain in candidate_chains:
                     partner = model[partner_chain][(" ", partner_residue, " ")]
-                    atoms_a = [atom for atom in source if atom.element != "H"]
-                    atoms_b = [atom for atom in partner if atom.element != "H"]
+                    atoms_a = [atom for atom in source if atom.element != "H"
+                               and atom.get_id() not in BACKBONE_ATOMS]
+                    atoms_b = [atom for atom in partner if atom.element != "H"
+                               and atom.get_id() not in BACKBONE_ATOMS]
                     distance = min(float(atom_a - atom_b)
                                    for atom_a in atoms_a for atom_b in atoms_b)
                     candidates.append((distance, partner_chain))
@@ -426,7 +504,7 @@ def plot_contact_distances(model_table: pd.DataFrame, experimental: pd.DataFrame
         ])
         ax.set_xlabel("Hydrophobic-nexus interaction")
         ax.set_ylabel(
-            "Shortest heavy-atom distance (Å)" if panel_index == 0 else ""
+            "Shortest side-chain heavy-atom distance (Å)" if panel_index == 0 else ""
         )
         ax.set_title(protocol.lower(), fontweight="bold")
         legend = ax.get_legend()
@@ -561,7 +639,7 @@ def plot_f412l_contact_distances(
         f"{source}→{'A' if sequence == 'L403A' else 'L'}403\nclosest neighboring S6",
     ])
     ax.set_xlabel("Hydrophobic-nexus interaction")
-    ax.set_ylabel("Shortest heavy-atom distance (Å)")
+    ax.set_ylabel("Shortest side-chain heavy-atom distance (Å)")
     automatic_legend = ax.get_legend()
     if automatic_legend is not None:
         automatic_legend.remove()
