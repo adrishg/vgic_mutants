@@ -1,358 +1,130 @@
 # Targeted MSA Masking Reshapes Structural Sampling in Mutant Voltage-Gated Ion Channels
 
-Analysis and validation repository for the paper **“Targeted MSA Masking Reshapes Structural
-Sampling in Mutant Voltage-Gated Ion Channels.”**
+Analysis, quality-control, relaxation, and publication-figure repository for the manuscript **“Targeted MSA Masking Reshapes Structural Sampling in Mutant Voltage-Gated Ion Channels.”**
 
-The structural ensembles and associated dataset files are available on Hugging Face:
-[adrishgz/vgic-mutant-structural-ensembles](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles).
+- **Ensembles & derived tables (Hugging Face):** [`adrishgz/vgic-mutant-structural-ensembles`](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles)
+- **Companion masking & ColabFold generation workflow:** [`adrishg/targetedMasking`](https://github.com/adrishg/targetedMasking) *(generates the 50%-masked A3M alignments and AlphaFold2 ensembles analyzed here)*
+- **Complete manuscript figure & notebook map:** [`docs/FIGURE_INDEX.md`](docs/FIGURE_INDEX.md)
 
-The current figure and source-data map is in
-[`docs/FIGURE_INDEX.md`](docs/FIGURE_INDEX.md).
+---
 
-This is the **analysis and validation repository** for AlphaFold2 conformational ensembles of three
-voltage-gated ion channels: Cav1.2, Kv2.1, and Nav1.5. It compares vanilla and targeted-masked
-ensembles to test how the targeted masking approach redistributes structural sampling while preserving
-physically plausible channel geometry.
+## Repository scope
 
-> **Looking for the masking code?** The implementation, ColabFold workflow, and instructions for
-> generating targeted-masked ensembles are in
-> [adrishg/targetedMasking](https://github.com/adrishg/targetedMasking). This repository contains the
-> downstream analyses, quality-control procedures, experimental comparisons, and paper figures.
+This repository contains **code and pre-executed analysis notebooks only** — no raw PDB ensembles, large derived CSV/NPY tables, or standalone high-resolution image archives are tracked in Git. All 50 notebooks are committed **executed** with compressed inline figures (≤1.8 MB per notebook) so you can inspect every plot and statistical summary directly on GitHub, or re-run any notebook locally against the companion Hugging Face dataset.
 
-The analysis focuses on Cα distance distributions at the selectivity filter, intracellular gate,
-voltage sensors, mutation-adjacent regions, and selected coupling motifs. Predicted distributions are
-compared with distances calculated from experimental structures whenever an appropriate residue
-correspondence is available.
+### Dataset default: 50% ColabFold Amber-relaxed (`r10`) ensembles
 
-The ensembles analyzed here are generated with the targeted masking approach, which selectively masks
-user-defined columns of an AlphaFold2/ColabFold multiple sequence alignment while retaining the
-remaining evolutionary context. The analyses here ask whether the resulting structural variability is
-localized, reproducible, physically plausible, and compatible with known channel structures.
+- **Primary dataset (`VGIC_PROTOCOL_SET=relaxed_50pct`, default):** All 18 production cohorts (**6 CaV1.2, 6 Kv2.1, 6 NaV1.5; 9,000 terminal `r10` models**) relaxed with ColabFold Amber (`openmm`, restrained heavy atoms), plus the **1,000-model CaV1.2 G406R `sc_free_gb`** side-chain-free sensitivity cohort.
+  - Global MolProbity clashscores drop **88–97%** across all 18 cohorts (from `27.9–47.8` unrelaxed to `1.40–3.71` post-relaxation) while every functional conformational phenotype is preserved (`Cα` displacement ≤0.12 Å).
+- **Multi-recycle convergence subset (`VGIC_PROTOCOL_SET=unrelaxed`):** Two top-level notebooks — [`RecycleRetention_AllProtocols.ipynb`](RecycleRetention_AllProtocols.ipynb) and [`SamplingDepth_AllOK3_vs_First100.ipynb`](SamplingDepth_AllOK3_vs_First100.ipynb) — evaluate multi-recycle convergence (`r0–r10`) and trajectory-depth stability across the full unrelaxed trajectories.
 
-## Why targeted MSA masking?
+---
 
-AlphaFold2 has learned broadly transferable rules of protein structure, but large multidomain proteins
-still benefit strongly from the residue-coupling information supplied by an MSA. For voltage-gated ion
-channels, that information is valuable for maintaining the overall fold, pore architecture, and
-relationships between distant domains. The same evolutionary signal may also favor the dominant
-sequence-compatible geometry and reduce sampling around mutation sites or regions capable of adopting
-more than one functional conformation.
+## Quick start: walking through the analysis
 
-Targeted masking is designed as a compromise between two extremes:
+### 1. Read directly on GitHub
+Open any notebook below to view all tables, statistics, and plots immediately without installing anything.
 
-- an intact MSA, which provides strong global structural context but may constrain a selected dynamic
-  region toward one dominant geometry;
-- broad MSA reduction, which may increase variability but also discard information needed to model a
-  large channel accurately.
-
-The targetedMasking workflow keeps the query sequence and the MSA information outside the selected
-region intact, while masking chosen alignment positions in homologous sequences. Mutation sites,
-voltage-sensor segments, gates, linkers, or other hypothesis-driven regions can therefore receive less
-local evolutionary constraint without removing global MSA support from the rest of the protein.
-
-The working hypothesis is that this intervention can expand sampling in the selected region while
-preserving the accuracy contributed by the unmasked MSA elsewhere. It does not force a particular
-structure or guarantee a new functional state. Every masked ensemble must still be checked for
-convergence, structural integrity, reproducibility across seeds, and agreement with experimental
-landmarks.
-
-## Connected workflow
-
-```text
-sequence or multimer FASTA
-          │
-          ▼
-ColabFold MSA generation
-          │
-          ├──────────────► vanilla prediction
-          │
-          ▼
-targetedMasking companion repository
-selected mutation/dynamic-region columns masked
-query and remaining MSA context retained
-          │
-          ▼
-targeted-masked prediction
-          │
-          ▼
-convergence and structural QC
-          │
-          ▼
-this repository
-distance distributions · experimental overlays · mutation-site analysis
+### 2. Re-run locally
+```bash
+git clone git@github.com:adrishg/vgic_mutants.git
+cd vgic_mutants
+pip install -r requirements.txt   # numpy, pandas, scipy, matplotlib, seaborn, statsmodels, biopython, huggingface_hub, pytest
 ```
 
-Use this repository to compare vanilla and targeted-masked prediction ensembles and test whether any
-additional variability is localized and experimentally meaningful.
-
-## Channels and constructs
-
-| Channel | Constructs | Experimental references | Main question |
-|---|---|---|---|
-| Cav1.2 | WT, G402S, G406R | 8FD7, 8HLP, 8WE6 | Does masking broaden voltage-sensor or gate geometry near disease-associated mutations? |
-| Kv2.1 | WT, L403A, F412L | 8SD3, 8SDA; 9O10–9O13 as state references | Does masking expand the S6, gate, and voltage-sensor ensemble while preserving an assembled pore? |
-| Nav1.5 | WT, IFM→QQQ | 6UZ3, 7FBS, 7DTC, 8T6L, 8VYJ, 8VYK | Does masking alter pore geometry or IFM-coupled inactivation contacts? |
-
-## Repository layout
-
-```text
-.
-├── SamplingDepth_AllOK3_vs_First100.ipynb
-├── paperFigures/
-│   ├── CrossChannel_WT_RMSF.ipynb
-│   ├── Figure2B_CrossChannel_DistanceSampling.ipynb
-│   └── Nav15_figure5_pore_panels.ipynb
-├── cav12/
-│   ├── Cav12_distanceDistribution_vsExperimental.ipynb
-│   ├── Cav12_G402S_mutationSite_analysis.ipynb
-│   ├── Cav12_G406R_mutationSite_analysis.ipynb
-│   ├── Cav12_WT_experimental_RMSD.ipynb
-│   ├── Cav12_G402S_experimental_RMSD.ipynb
-│   ├── Cav12_G406R_experimental_RMSD.ipynb
-│   ├── Cav12_ensemble_RMSF.ipynb
-│   ├── dataDistances/
-│   ├── dataRMSD/
-│   ├── dataRMSF/
-│   ├── rmsd_convergence_filtering/
-│   ├── rmsd_filtered_distances/
-│   └── experimentals/
-├── kv21/
-│   ├── Kv21_distanceDistribution_vsExperimental.ipynb
-│   ├── Kv21_L403A_mutationSite_analysis.ipynb
-│   ├── Kv21_F412L_mutationSite_analysis.ipynb
-│   ├── Kv21_WT_mutants_RMSD_comparison.ipynb
-│   ├── Kv21_WT_experimental_RMSD.ipynb
-│   ├── Kv21_L403A_experimental_RMSD.ipynb
-│   ├── Kv21_F412L_experimental_RMSD.ipynb
-│   ├── Kv21_ensemble_RMSF.ipynb
-│   ├── dataDistances/
-│   ├── dataRMSD/
-│   ├── dataRMSF/
-│   ├── rmsd_convergence_filtering/
-│   ├── rmsd_filtered_distances/
-│   ├── rmsd_threshold_sensitivity/
-│   └── experimental/
-├── nav15/
-│   ├── Nav15_distanceDistribution_vsExperimental.ipynb
-│   ├── Nav15_QQQ_mutationSite_analysis.ipynb
-│   ├── Nav15_IFM_latching_analysis.ipynb
-│   ├── Nav15_WT_experimental_RMSD.ipynb
-│   ├── Nav15_QQQ_experimental_RMSD.ipynb
-│   ├── Nav15_ensemble_RMSF.ipynb
-│   ├── dataDistances/
-│   ├── dataRMSD/
-│   ├── dataRMSF/
-│   ├── rmsd_convergence_filtering/
-│   ├── rmsd_filtered_distances/
-│   └── experimental/
-├── docs/
-│   ├── FIGURE_INDEX.md
-│   └── workflows/
-├── shared/
-│   ├── dataset_selection.py
-│   ├── experimental_overlays.py
-│   ├── structure_distances.py
-│   ├── kv21_experimental.py
-│   ├── nav15_latching.py
-│   ├── mutation_site_analysis.py
-│   ├── sampling_depth_analysis.py
-│   ├── rmsd_analysis.py
-│   └── plotting.py
-└── scripts/
-    ├── filtering/
-    │   ├── filter_all_distance_csvs_from_rmsd.py
-    │   └── refilter_distances_at_custom_rmsd.py
-    ├── ensemble_rmsf_analysis/
-    ├── nav15_distance_generation/
-    ├── cav12_ensemble_rmsf_cluster_package/
-    ├── kv21_ensemble_rmsf_cluster_package/
-    └── nav15_ensemble_rmsf_cluster_package/
-```
-
-## Documentation
-
-The root contains only this project overview. Supporting documentation is grouped under `docs/`:
-
-- [Figure and notebook index](docs/FIGURE_INDEX.md)
-- [Experimental-comparison RMSD workflow](docs/workflows/RMSD_WORKFLOW.md)
-- [Production A3M provenance](docs/workflows/A3M_PROVENANCE.md)
-- [Local MolProbity analysis and execution](docs/workflows/MOLPROBITY_ANALYSIS.md)
-- [Current analysis limitations](docs/KNOWN_ISSUES.md)
-
-Analysis implementation notes remain beside the scripts they document. The public repository does not
-include prediction launchers, cluster submission files, or private filesystem paths.
-
-## Dataset conventions
-
-The notebooks use explicit dataset selectors rather than silently replacing one ensemble with another.
-
-| Selector | Meaning |
-|---|---|
-| `all` | Complete distance table before convergence filtering |
-| `all_ok_3` | Models retained using the 3 Å successive stable-core RMSD criterion |
-| `all_ok_3_structural_qc` | Kv2.1 3 Å subset followed by selectivity-filter tetramer integrity filtering |
-| `all_ok_3_structural_interface_qc` | Kv2.1 structural-QC subset followed by trajectory-level pore–VSD interface filtering |
-| `all_ok_3_structural_interface_alignment_qc` | Kv2.1 interface-QC subset with stable-core alignment failures removed |
-
-The principal Cav1.2 and Nav1.5 notebooks currently use `all_ok_3`. The principal Kv2.1 notebook uses
-`all_ok_3_structural_interface_alignment_qc` because a low successive RMSD can retain a converged but
-structurally disrupted tetramer. That selection applies four checks in sequence. Recycle convergence
-retains each trajectory from the first recycle after which every successive stable-core Cα RMSD stays at
-or below 3 Å with at least 0.90 aligned coverage. The selectivity-filter check requires an assembled G375
-ring. The interface check rejects a trajectory when any K427/E423/K420-to-N179/V182 Cα distance exceeds
-27 Å; this cutoff is above the largest corresponding 8SD3/8SDA distance (25.51 Å) and also removes one
-isolated L403A recycle excursion at 27.35 Å. The alignment check removes trajectories whose post-fit
-stable-core RMSD falls into the separated failure population above 4 Å. Of 6,000 snapshots and 500
-trajectories per ensemble, between 3,578 and 4,562 snapshots survive.
-
-The intermediate `_structural_qc` and `_structural_interface_qc` tables are retained for provenance and
-should not be used for the primary comparison.
-
-CSV filenames are dated and should be treated as versioned inputs. In particular, the current Cav1.2
-G406R analysis uses the complete `26-07-25_Cav1.2_g406r_*` tables and their corresponding 3 Å subsets.
-The Nav1.5 analyses use the expanded `26-07-27_*_all_all.csv` tables and their cleaned
-`26-07-27_*_all_ok_rmsd_3A.csv` subsets. These versions include both sequence-verified IFM-latch
-coordinates, F/Q1170–N1343 and F/Q1170–N1449 in construct numbering.
-
-## Residue numbering
-
-Figure labels follow the numbering used by the relevant experimental paper whenever the model construct
-uses a different numbering scheme.
-
-For rat Kv2.1, the AlphaFold2 model and CSV columns are offset by two residues relative to 8SD3 and
-8SDA. The underlying CSV names remain unchanged for data lookup, but visible aliases use experimental
-numbering.
-
-| Model or CSV | Experimental or paper label |
-|---|---|
-| G377 | G375 |
-| F238–R291 | F236–R289 |
-| F238–R310 | F236–R308 |
-| A404 | A402 |
-| L405A | L403A |
-| F414L | F412L |
-
-The Kv2.1 S6 profile therefore appears as V398, I401, A402, L403/A403, I405, and V409 even though the
-corresponding CSV columns use positions 400, 403, 404, 405, 407, and 411.
-
-## Main analyses
-
-### Predicted versus experimental distances
-
-Each channel-level notebook plots predicted distance distributions with PDB-specific experimental
-markers. Marker overlap with the central violin density indicates local geometric compatibility.
-A marker outside the distribution identifies a regional mismatch, not necessarily a global structural
-failure.
-
-### Mutation-site analyses
-
-Mutation-focused notebooks rank nearby distance changes and compare WT and mutant ensembles separately
-for vanilla and masked protocols. This separation helps distinguish mutation-associated changes from
-masking-associated changes.
-
-### Kv2.1 S6 profile
-
-The Kv2.1 notebook calculates a chain-order-independent cross-pore proxy at several positions along S6.
-For each position and model, it uses the maximum of the six intersubunit Cα ring distances. The same
-measurement is calculated directly from experimental coordinates.
-
-### Nav1.5 IFM analysis
-
-The IFM-latching notebook examines the WT IFM motif and the IFM→QQQ mutant using explicitly defined
-receptor contacts. These local coordinates are interpreted alongside pore and gate measurements and
-are not treated as sufficient evidence for an open or inactivated state on their own.
-
-## Data availability
-
-The structural ensembles and the large derived tables are deposited in the companion Hugging Face
-dataset, [adrishgz/vgic-mutant-structural-ensembles](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles).
-This repository keeps the analysis code, the convergence manifests, the statistics outputs, and the
-published figures.
-
-Nothing needs to be downloaded in advance. `shared/data_access.py` resolves a data path against the
-working tree first, then a local cache, and fetches from the dataset only when a file is absent.
-
-```python
-from shared.data_access import resolve
-
-frame = pd.read_csv(resolve("kv21/dataDistances/26-02-11_Kv2.1_wt_maskedAF2_distances_all.csv"))
-```
-
-For a fully local copy, set `VGIC_DATA_ROOT` to the directory containing the downloaded dataset.
-
-## Running the notebooks
-
-Start Jupyter from the repository root so imports from `shared/` and relative paths to data and
-experimental structures resolve consistently.
+`shared/data_access.py` automatically fetches required derived tables on demand from [`adrishgz/vgic-mutant-structural-ensembles`](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles) into `~/.cache/vgic-mutants/`. If you have a local mirror, point `VGIC_DATA_ROOT` to it:
 
 ```bash
+export VGIC_DATA_ROOT=/path/to/vgic_data_root_50pct_relaxed
+export VGIC_OFFLINE=1   # optional: forbid network fetches
 jupyter lab
 ```
 
-Recommended order:
-
-1. Run the channel-level distance notebook.
-2. Confirm the selected dataset printed by the loading cell.
-3. Run the corresponding mutation-site notebook.
-4. Run the channel RMSF notebook to compare ensemble variability across the complete sequence.
-5. Run the experimental RMSD notebook for the relevant sequence; for Kv2.1, begin with
-   `Kv21_WT_mutants_RMSD_comparison.ipynb` for the cross-condition view.
-6. For Nav1.5, run the IFM-latching notebook after the main channel analysis.
-
-The root-level `SamplingDepth_AllOK3_vs_First100.ipynb` provides the deterministic reduced-depth
-sensitivity used for Supplementary Figure S8. It compares each complete final-QC ensemble with a
-fixed subset of 20 nominal seed labels and five AF2 model parameterizations per label. This is a
-sampling-depth sensitivity, not an independent biological replicate.
-
-`paperFigures/Figure2B_CrossChannel_DistanceSampling.ipynb` builds the matched WT manuscript panels comparing
-regional vanilla and masked distance distributions across all three channels. It exports a main figure
-with intracellular-gate, selectivity-filter, and voltage-sensor columns, plus nine identically sized
-individual panels.
-Before interpreting plots, review warnings for missing columns, rejected mappings, or unresolved
-experimental residues.
-
-All presentation notebooks live directly inside their channel directory. The `dataDistances/`,
-`dataRMSD/`, and `dataRMSF/` directories contain inputs and generated tables or figures, while
-reusable analysis functions and notebook generators remain under `shared/` and `scripts/`.
-Compact RMSD validation records, including model-join diagnostics and unmatched-model reports, are
-stored under each channel's `dataRMSD/qc/` directory.
-
-Python modules imported directly by notebooks belong in `shared/`. Executable programs that generate,
-filter, validate, package, or regenerate data belong in `scripts/`. Large model archives are distributed
-through the companion dataset rather than inside a channel's presentation or experimental-structure
-directory.
-
-The notebooks require Python with pandas, NumPy, Matplotlib, Seaborn, and Biopython.
-
-## Data processing
-
-`scripts/filtering/refilter_distances_at_custom_rmsd.py` rebuilds filtered distance tables from stored RMSD manifests
-without modifying the original CSVs.
-
-Example:
-
+Run the test suite to verify the environment:
 ```bash
-python scripts/filtering/refilter_distances_at_custom_rmsd.py \
-  --distances-root kv21/dataDistances \
-  --rmsd-root kv21/rmsd_convergence_filtering \
-  --output-root kv21/rmsd_threshold_sensitivity \
-  --threshold 3 \
-  --channel Kv21
+pytest
 ```
 
-For Kv2.1, structural QC should be retained when making the primary comparison. Convergence alone does
-not guarantee that the selectivity-filter ring remains assembled.
+---
 
-## Interpretation limits
+## Step-by-step analysis walkthrough
 
-- Distance distributions describe local or regional geometry and are invariant to rigid-body alignment.
-- Rows from related recycles or models should not automatically be treated as statistically independent.
-- Greater variance does not prove the existence of distinct conformational basins.
-- Targeted masking reduces selected MSA constraints; it does not define the direction of a structural
-  change or prove that a sampled geometry is biologically occupied.
-- A useful result should combine local variability with preserved global channel integrity.
-- Experimental overlap at one landmark does not establish global structural agreement.
-- F412L currently lacks a mutation-matched experimental Kv2.1 structure.
-- The human Kv2.1 structures are state references and should not be treated as direct rat mutant matches.
-- RMSD clustering, seed-level summaries, and state occupancy estimates remain necessary before making
-  strong claims about conformational-state sampling.
+| Step | Question / Manuscript section | Primary notebooks & scripts |
+|---|---|---|
+| **1. Evolutionary anatomy** | How does targeted 50% column masking reshape MSA entropy and residue coevolution? | [`analysis/msa_evolutionary_anatomy/MSA_evolutionary_signal_and_masking_response.ipynb`](analysis/msa_evolutionary_anatomy/MSA_evolutionary_signal_and_masking_response.ipynb) |
+| **2. Multi-recycle QC & sampling depth** | Which trajectories converge (`≤3 Å` successive stable-core RMSD) and stabilize by `r10`? *(unrelaxed `r0–r10`)* | [`RecycleRetention_AllProtocols.ipynb`](RecycleRetention_AllProtocols.ipynb), [`SamplingDepth_AllOK3_vs_First100.ipynb`](SamplingDepth_AllOK3_vs_First100.ipynb) |
+| **3. Cross-channel WT landscape** | Does 50% masking expand local dynamics (RMSF, pore/VSD/gate distances) without unfolding the channel? *(Figs. 1–3)* | [`paperFigures/CrossChannel_WT_RMSF.ipynb`](paperFigures/CrossChannel_WT_RMSF.ipynb), [`paperFigures/Figure2B_CrossChannel_DistanceSampling.ipynb`](paperFigures/Figure2B_CrossChannel_DistanceSampling.ipynb) |
+| **4. Kv2.1 L403A & F412L** | Does masking unlock the 8SDA-like pore–VSD coupling shift (`E423–N179`) and hydrophobic-nexus geometry under 4-step structural/topology QC? *(Figs. 4–5)* | [`paperFigures/Kv21_50pct_S6_shift_comparison.ipynb`](paperFigures/Kv21_50pct_S6_shift_comparison.ipynb), [`kv21/Kv21_distanceDistribution_vsExperimental.ipynb`](kv21/Kv21_distanceDistribution_vsExperimental.ipynb), [`kv21/Kv21_L403A_conformational_validation.ipynb`](kv21/Kv21_L403A_conformational_validation.ipynb), [`kv21/Kv21_F412L_mutationSite_analysis.ipynb`](kv21/Kv21_F412L_mutationSite_analysis.ipynb) |
+| **5. NaV1.5 WT & IFM→QQQ** | Does mask design (Standard v1 vs. Restricted v2) control IFM-latch disengagement (`F/Q1170–N1343/N1449`) and pore geometry? *(Fig. 6)* | [`nav15/Nav15_IFM_latching_analysis.ipynb`](nav15/Nav15_IFM_latching_analysis.ipynb), [`paperFigures/Nav15_figure5_pore_panels.ipynb`](paperFigures/Nav15_figure5_pore_panels.ipynb), [`nav15/Nav15_pore_shape_analysis.ipynb`](nav15/Nav15_pore_shape_analysis.ipynb), [`nav15/Nav15_QQQ_mutationSite_analysis.ipynb`](nav15/Nav15_QQQ_mutationSite_analysis.ipynb) |
+| **6. CaV1.2 Timothy Syndrome (G402S, G406R)** | Does masking expose DI-S6/DIV-S6 register shifts, IS6 coupling, and steric accommodation at R406 (Amber vs. `sc_free_gb`)? *(Fig. 7)* | [`paperFigures/CaV12_50pct_mutant_comparison.ipynb`](paperFigures/CaV12_50pct_mutant_comparison.ipynb), [`cav12/Cav12_G402S_mutationSite_analysis.ipynb`](cav12/Cav12_G402S_mutationSite_analysis.ipynb), [`cav12/Cav12_G406R_mutationSite_analysis.ipynb`](cav12/Cav12_G406R_mutationSite_analysis.ipynb), [`cav12/Cav12_G406R_relaxation_analysis.ipynb`](cav12/Cav12_G406R_relaxation_analysis.ipynb), [`cav12/Cav12_Timothy_S6_register_analysis.ipynb`](cav12/Cav12_Timothy_S6_register_analysis.ipynb) |
+| **7. Post-relaxation & MolProbity validation** | Do steric clashes clear (`−88%` to `−97%`) while all mechanistic signals survive across all 18 cohorts? *(Fig. S8, Table S6)* | [`paperFigures/AllChannels_PostRelaxation_Validation.ipynb`](paperFigures/AllChannels_PostRelaxation_Validation.ipynb), [`cav12/Cav12_MolProbity_clashscore_analysis.ipynb`](cav12/Cav12_MolProbity_clashscore_analysis.ipynb), [`kv21/Kv21_MolProbity_clashscore_analysis.ipynb`](kv21/Kv21_MolProbity_clashscore_analysis.ipynb), [`nav15/Nav15_MolProbity_clashscore_analysis.ipynb`](nav15/Nav15_MolProbity_clashscore_analysis.ipynb) |
+| **8. Cross-channel reproducible statistics** | Seed-clustered inference, paired/unpaired bootstraps, and AF2 model-stratified sensitivity checks. | [`analysis/statistics_revision/All_channels_reproducible_statistics.ipynb`](analysis/statistics_revision/All_channels_reproducible_statistics.ipynb), [`analysis/statistics_revision/Kv21_sampling_breadth_statistics.ipynb`](analysis/statistics_revision/Kv21_sampling_breadth_statistics.ipynb), [`notebooks/statistics/01_distance_distribution_statistics.ipynb`](notebooks/statistics/01_distance_distribution_statistics.ipynb) |
+
+---
+
+## Channels, constructs, and experimental references
+
+| Channel | Constructs (500 `r10` models/cohort) | Active 50% Mask Protocol(s) | Experimental References |
+|---|---|---|---|
+| **CaV1.2** | WT, G402S, G406R *(6 cohorts; 3,000 models + 1,000 G406R `sc_free_gb`)* | `vanilla`, `masked_v3_50pct` | 8FD7, 8HLP, 8WE6 |
+| **Kv2.1** | WT, L403A, F412L *(6 cohorts; 3,000 models; Step-4 QC: WT 487/145, L403A 480/389, F412L 477/251)* | `vanilla`, `masked_common99_50pct` | 8SD3 (WT), 8SDA (L403A); 9O10–9O13 |
+| **NaV1.5** | WT, IFM→QQQ *(6 cohorts; 3,000 models; QC: WT 499/500/500, QQQ 472/499/500)* | `vanilla`, `masked_v1_50pct` (Standard), `masked_v2_50pct` (Restricted) | 6UZ3, 7DTC, 7FBS, 8T6L, 8VYJ, 8VYK |
+
+---
+
+## Repository structure
+
+```text
+.
+├── README.md
+├── RecycleRetention_AllProtocols.ipynb          # Multi-recycle (r0–r10) convergence retention
+├── SamplingDepth_AllOK3_vs_First100.ipynb       # Sampling-depth sensitivity (r0–r10)
+├── paperFigures/                                # Publication figure notebooks & builders (Figs. 1–7, S1–S8)
+│   ├── AllChannels_PostRelaxation_Validation.ipynb
+│   ├── CrossChannel_WT_RMSF.ipynb
+│   ├── Figure2B_CrossChannel_DistanceSampling.ipynb
+│   ├── Kv21_50pct_S6_shift_comparison.ipynb
+│   ├── Nav15_figure5_pore_panels.ipynb
+│   ├── CaV12_50pct_mutant_comparison.ipynb
+│   └── build_supp_fig_s8_post_relaxation.py
+├── cav12/                                       # CaV1.2 notebooks (distances, RMSD, RMSF, MolProbity, G406R relax) + experimental PDBs
+├── kv21/                                        # Kv2.1 notebooks (distances, RMSD, RMSF, MolProbity, conformational validation) + PDBs
+├── nav15/                                       # NaV1.5 notebooks (distances, RMSD, RMSF, MolProbity, IFM latching, pore shape) + PDBs
+├── analysis/
+│   ├── active_masked_cohorts.tsv                # Canonical 50% cohort manifest (Cav1.2, Kv2.1, Nav1.5)
+│   ├── kv21_active_masked_cohort.tsv            # Canonical Kv2.1 99-position mask manifest
+│   ├── msa_evolutionary_anatomy/                # MSA entropy/coevolution notebook & scripts
+│   ├── post_relaxation/                         # 18-cohort post-relaxation audit & Tier-1 validation scripts
+│   ├── statistics_revision/                     # Seed-clustered statistics notebooks & scripts
+│   └── filter_chain/                            # Topology-filter chain validation
+├── scripts/
+│   ├── relaxation/                              # ColabFold Amber & OpenMM relaxation runners (all 3 channels)
+│   ├── filtering/                               # 3 Å convergence + Kv2.1 structural/interface/topology QC scripts
+│   ├── cav12_distance_generation/               # Distance table builders
+│   ├── kv21_distance_generation/
+│   ├── nav15_distance_generation/
+│   ├── ensemble_rmsf_analysis/                  # Per-residue RMSF & coordinate alignment pipelines
+│   └── upload_relaxed_50pct_to_hf.py            # Dry-run/upload staging script for Hugging Face relaxed_50pct release
+├── shared/                                      # Core Python library (data_access, dataset_selection, plotting, stats, molprobity)
+├── filter_stats/                                # Topology screen & LMM statistics module (PR #1)
+├── docs/                                        # Figure index, workflow docs, known issues, HF release manifest
+└── tests/                                       # Unit & regression test suite (`pytest`)
+```
+
+---
+
+## Residue numbering conventions
+
+All manuscript figures and visible plot labels use **experimental structure numbering**:
+
+- **Kv2.1 (rat):** AlphaFold2 construct/CSV columns are offset by `+2` residues relative to experimental cryo-EM structures 8SD3/8SDA (e.g., CSV `G377` = paper `G375`, `L405A` = `L403A`, `F414L` = `F412L`, `E425–N181` = `E423–N179`). `shared/plotting.py` and `shared/kv21_experimental.py` handle this mapping automatically.
+- **CaV1.2 & NaV1.5:** Model construct numbering is explicitly mapped to experimental reference numbering in `shared/experimental_overlays.py` and `shared/nav15_latching.py` (e.g., NaV1.5 IFM motif construct `I1169/F1170/M1171` ↔ canonical `I1485/F1486/M1487`).
+
+## Documentation
+
+- [`docs/FIGURE_INDEX.md`](docs/FIGURE_INDEX.md) — Exact mapping from manuscript Figures 1–7, Supplementary Figures S1–S8, and Tables S0–S6 to notebooks and scripts.
+- [`docs/dataset_state/RELAXED_50PCT_HF_MANIFEST.md`](docs/dataset_state/RELAXED_50PCT_HF_MANIFEST.md) — Complete file manifest (187 files, 654.1 MB) for the Hugging Face `relaxed_50pct` release.
+- [`docs/workflows/RMSD_WORKFLOW.md`](docs/workflows/RMSD_WORKFLOW.md) — Experimental-comparison RMSD pipeline.
+- [`docs/workflows/A3M_PROVENANCE.md`](docs/workflows/A3M_PROVENANCE.md) — Production 50% masked A3M provenance.
+- [`docs/workflows/MOLPROBITY_ANALYSIS.md`](docs/workflows/MOLPROBITY_ANALYSIS.md) — Local `phenix.clashscore` MolProbity audit workflow.
+- [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) — Documented methodological caveats and analysis boundaries.

@@ -1,68 +1,52 @@
-# Figure index
+# Manuscript Figure, Table, and Notebook Index
 
-## Publication main panels
+This index maps every figure and table in the manuscript (**50% ColabFold Amber-relaxed `r10` release**) to the exact pre-executed notebook(s) and reproducible script(s) in this repository.
 
-- Figure 4: `analysis/statistics_revision/figures/Figure4_Kv21_L403A_four_condition.{png,pdf}`. Includes WT vanilla, WT masked, L403A vanilla, L403A masked, and the 0–4 elongated-interface distribution. Source data are in `analysis/statistics_revision/paired_seed_v2/source_data/figure4_*`.
-- Figure 5 F412L panel: `analysis/statistics_revision/figures/Figure5_F412L_mutation_site_cleaned.{png,pdf}`. Partner labels retain chain identity. Source data are in `paired_seed_v2/source_data/figure5_*`.
-- Figure 6 mask/reference metadata: `analysis/statistics_revision/tables/Figure6_mask_and_reference_markers.tsv`.
-- Figure 7: `analysis/statistics_revision/figures/Figure7_Cav12_matched_G402S_R406_screen.{png,pdf}`. Panel D uses all 17 atom-matched position-402 Cα pairs; panel E uses the coordinate-derived side-chain-heavy R406 screen and reports conditional contact numerators and denominators.
-- Kv2.1 mutation-effect direction: `analysis/statistics_revision/kv21_landmark_direction/kv21_landmark_direction.{png,pdf}`, with per-coordinate, summary, within-background displacement and ordered-interface tables beside it. Regenerate with `analysis/statistics_revision/scripts/run_kv21_landmark_direction.py`. This is the source for the main-text pore-VSD landmark result and for the S6 cross-pore-ring specificity control.
-- Cross-channel global clashscore: `analysis/statistics_revision/figures/cross_channel_clashscore_absolute_means.{png,pdf}`.
+> **Where are the high-resolution standalone `.png`/`.pdf`/`.svg` files?**
+> Standalone rendered figures are intentionally kept out of Git (`.gitignore`) to keep the repository lightweight. Every notebook below contains crisp, compressed embedded outputs viewable directly on GitHub and regenerates full-resolution figures locally when re-executed.
 
-The shared sequence/protocol palette is listed in `palette.txt` and implemented
-in `shared/plotting.py`.
+---
 
-The presentation notebooks live directly inside each channel directory. Generated figures and
-tables are stored below the corresponding `dataDistances/`, `dataRMSD/`, or `dataRMSF/` analysis
-directory.
+## Main Figures (Figures 1–7)
 
-## CaV1.2 experimental RMSD
+| Manuscript Figure | Description | Primary Notebook(s) & Scripts |
+|---|---|---|
+| **Figure 1** | Targeted 50% MSA masking workflow & evolutionary signal anatomy | [`analysis/msa_evolutionary_anatomy/MSA_evolutionary_signal_and_masking_response.ipynb`](../analysis/msa_evolutionary_anatomy/MSA_evolutionary_signal_and_masking_response.ipynb) |
+| **Figure 2** | Cross-channel WT conformational sampling (RMSF localization & key pore/VSD/gate distances) | [`paperFigures/CrossChannel_WT_RMSF.ipynb`](../paperFigures/CrossChannel_WT_RMSF.ipynb), [`paperFigures/Figure2B_CrossChannel_DistanceSampling.ipynb`](../paperFigures/Figure2B_CrossChannel_DistanceSampling.ipynb), [`cav12/Cav12_ensemble_RMSF.ipynb`](../cav12/Cav12_ensemble_RMSF.ipynb), [`kv21/Kv21_ensemble_RMSF.ipynb`](../kv21/Kv21_ensemble_RMSF.ipynb), [`nav15/Nav15_ensemble_RMSF.ipynb`](../nav15/Nav15_ensemble_RMSF.ipynb) |
+| **Figure 3** | Cross-channel experimental RMSD fidelity & structural preservation | [`cav12/Cav12_WT_experimental_RMSD.ipynb`](../cav12/Cav12_WT_experimental_RMSD.ipynb), [`kv21/Kv21_WT_experimental_RMSD.ipynb`](../kv21/Kv21_WT_experimental_RMSD.ipynb), [`nav15/Nav15_WT_experimental_RMSD.ipynb`](../nav15/Nav15_WT_experimental_RMSD.ipynb) |
+| **Figure 4** | Kv2.1 L403A four-condition pore–VSD coupling (`E423–N179`) & S6 shift validation vs. 8SD3/8SDA | [`paperFigures/Kv21_50pct_S6_shift_comparison.ipynb`](../paperFigures/Kv21_50pct_S6_shift_comparison.ipynb), [`kv21/Kv21_L403A_conformational_validation.ipynb`](../kv21/Kv21_L403A_conformational_validation.ipynb), [`kv21/Kv21_L403A_mutationSite_analysis.ipynb`](../kv21/Kv21_L403A_mutationSite_analysis.ipynb), [`analysis/statistics_revision/scripts/run_kv21_landmark_direction.py`](../analysis/statistics_revision/scripts/run_kv21_landmark_direction.py) |
+| **Figure 5** | Kv2.1 F412L hydrophobic coupling nexus, bimodal elongation (`44.6% ≥13.36 Å` / `34.7% ≥14.17 Å`), and experimental RMSD comparison | [`kv21/Kv21_F412L_mutationSite_analysis.ipynb`](../kv21/Kv21_F412L_mutationSite_analysis.ipynb), [`kv21/Kv21_WT_mutants_RMSD_comparison.ipynb`](../kv21/Kv21_WT_mutants_RMSD_comparison.ipynb), [`paperFigures/Supplementary_Figure_S10_Kv21_F412L_Masked_WT_vs_Mutant.ipynb`](../paperFigures/Supplementary_Figure_S10_Kv21_F412L_Masked_WT_vs_Mutant.ipynb), [`analysis/post_relaxation/run_kv21_f412l_clash_and_12features.py`](../analysis/post_relaxation/run_kv21_f412l_clash_and_12features.py) |
+| **Figure 6** | NaV1.5 WT & IFM→QQQ mask-design control (Standard v1 vs. Restricted v2), IFM-latching (`F/Q1170–N1343/N1449`), and pore geometry | [`nav15/Nav15_IFM_latching_analysis.ipynb`](../nav15/Nav15_IFM_latching_analysis.ipynb), [`paperFigures/Nav15_figure5_pore_panels.ipynb`](../paperFigures/Nav15_figure5_pore_panels.ipynb), [`paperFigures/build_nav15_fig6_bd_panels.py`](../paperFigures/build_nav15_fig6_bd_panels.py), [`nav15/Nav15_pore_shape_analysis.ipynb`](../nav15/Nav15_pore_shape_analysis.ipynb), [`nav15/Nav15_main_and_supplemental_figures.ipynb`](../nav15/Nav15_main_and_supplemental_figures.ipynb) |
+| **Figure 7** | CaV1.2 Timothy Syndrome (G402S & G406R) matched-coordinate screens, IS6 coupling, DI–DIV register shifts, and R406 relaxation validation | [`paperFigures/CaV12_50pct_mutant_comparison.ipynb`](../paperFigures/CaV12_50pct_mutant_comparison.ipynb), [`paperFigures/build_cav12_fig7_cd_panels.py`](../paperFigures/build_cav12_fig7_cd_panels.py), [`cav12/Cav12_G402S_mutationSite_analysis.ipynb`](../cav12/Cav12_G402S_mutationSite_analysis.ipynb), [`cav12/Cav12_G406R_mutationSite_analysis.ipynb`](../cav12/Cav12_G406R_mutationSite_analysis.ipynb), [`cav12/Cav12_G406R_relaxation_analysis.ipynb`](../cav12/Cav12_G406R_relaxation_analysis.ipynb), [`cav12/Cav12_Timothy_IS6_coupling_analysis.ipynb`](../cav12/Cav12_Timothy_IS6_coupling_analysis.ipynb), [`cav12/Cav12_Timothy_S6_register_analysis.ipynb`](../cav12/Cav12_Timothy_S6_register_analysis.ipynb) |
 
-Primary notebooks:
+---
 
-- `cav12/Cav12_WT_experimental_RMSD.ipynb`
-- `cav12/Cav12_G402S_experimental_RMSD.ipynb`
-- `cav12/Cav12_G406R_experimental_RMSD.ipynb`
+## Supplementary Figures (Figures S1–S8)
 
-The notebooks report retained-model counts, measurement completeness, overall and stable-core RMSD,
-regional pore/S6/interface distributions, core-aligned versus locally aligned RMSD, protocol median
-differences, and robust effect-size summaries. Generated outputs are under
-`cav12/dataRMSD/analysis/<condition>/`.
+| Supplementary Figure | Description | Primary Notebook(s) & Scripts |
+|---|---|---|
+| **Fig. S1** | Multi-recycle convergence (`r0–r10`) & sampling-depth stability (`First 100` vs. full QC) *(unrelaxed `r0–r10`)* | [`RecycleRetention_AllProtocols.ipynb`](../RecycleRetention_AllProtocols.ipynb), [`SamplingDepth_AllOK3_vs_First100.ipynb`](../SamplingDepth_AllOK3_vs_First100.ipynb), [`paperFigures/Figure2B_First100_CrossChannel_DistanceSampling.ipynb`](../paperFigures/Figure2B_First100_CrossChannel_DistanceSampling.ipynb), [`paperFigures/Supplementary_Figure_S8_First100_Sampling.ipynb`](../paperFigures/Supplementary_Figure_S8_First100_Sampling.ipynb) |
+| **Fig. S2** | Full experimental distance overlays across all three channels | [`cav12/Cav12_distanceDistribution_vsExperimental.ipynb`](../cav12/Cav12_distanceDistribution_vsExperimental.ipynb), [`kv21/Kv21_distanceDistribution_vsExperimental.ipynb`](../kv21/Kv21_distanceDistribution_vsExperimental.ipynb), [`nav15/Nav15_distanceDistribution_vsExperimental.ipynb`](../nav15/Nav15_distanceDistribution_vsExperimental.ipynb) |
+| **Fig. S3** | Per-channel mutant experimental RMSD comparisons | [`cav12/Cav12_G402S_experimental_RMSD.ipynb`](../cav12/Cav12_G402S_experimental_RMSD.ipynb), [`cav12/Cav12_G406R_experimental_RMSD.ipynb`](../cav12/Cav12_G406R_experimental_RMSD.ipynb), [`kv21/Kv21_L403A_experimental_RMSD.ipynb`](../kv21/Kv21_L403A_experimental_RMSD.ipynb), [`kv21/Kv21_F412L_experimental_RMSD.ipynb`](../kv21/Kv21_F412L_experimental_RMSD.ipynb), [`nav15/Nav15_QQQ_experimental_RMSD.ipynb`](../nav15/Nav15_QQQ_experimental_RMSD.ipynb) |
+| **Fig. S4** | Kv2.1 L403A experimental signatures, early sampling, and full distance sampling | [`paperFigures/Supplementary_Figure_S7_Kv21_L403A_Experimental_Signatures.ipynb`](../paperFigures/Supplementary_Figure_S7_Kv21_L403A_Experimental_Signatures.ipynb), [`paperFigures/Supplementary_Figure_S9_Kv21_L403A_Masked_WT_vs_Mutant.ipynb`](../paperFigures/Supplementary_Figure_S9_Kv21_L403A_Masked_WT_vs_Mutant.ipynb), [`kv21/Kv21_L403A_early_sampling_analysis.ipynb`](../kv21/Kv21_L403A_early_sampling_analysis.ipynb), [`kv21/Kv21_L403A_all_distance_sampling_analysis.ipynb`](../kv21/Kv21_L403A_all_distance_sampling_analysis.ipynb) |
+| **Fig. S5** | NaV1.5 IFM→QQQ mutation-site contact analysis & alternative mask designs | [`nav15/Nav15_QQQ_mutationSite_analysis.ipynb`](../nav15/Nav15_QQQ_mutationSite_analysis.ipynb), [`nav15/Nav15_main_and_supplemental_figures.ipynb`](../nav15/Nav15_main_and_supplemental_figures.ipynb) |
+| **Fig. S6** | CaV1.2 WT vanilla vs. 50% masked v3 & R406 coordinate screen | [`cav12/Cav12_WT_vanilla_vs_masked_v3new.ipynb`](../cav12/Cav12_WT_vanilla_vs_masked_v3new.ipynb), [`analysis/statistics_revision/scripts/run_g406r_coordinate_screen.py`](../analysis/statistics_revision/scripts/run_g406r_coordinate_screen.py) |
+| **Fig. S7** | Per-channel MolProbity clashscore & sampling diagnostics | [`cav12/Cav12_MolProbity_clashscore_analysis.ipynb`](../cav12/Cav12_MolProbity_clashscore_analysis.ipynb), [`kv21/Kv21_MolProbity_clashscore_analysis.ipynb`](../kv21/Kv21_MolProbity_clashscore_analysis.ipynb), [`nav15/Nav15_MolProbity_clashscore_analysis.ipynb`](../nav15/Nav15_MolProbity_clashscore_analysis.ipynb) |
+| **Fig. S8** | **Cross-channel post-relaxation validation across all 18 cohorts (9,000 ColabFold Amber `r10` models)** | [`paperFigures/AllChannels_PostRelaxation_Validation.ipynb`](../paperFigures/AllChannels_PostRelaxation_Validation.ipynb), [`paperFigures/build_supp_fig_s8_post_relaxation.py`](../paperFigures/build_supp_fig_s8_post_relaxation.py) |
 
-Experimental references are 8HLP, 8WE6, and 8FD7. These are WT/state references rather than
-mutation-matched G402S or G406R structures.
+---
 
-## Nav1.5 experimental RMSD
+## Supplementary Tables (Tables S0–S6)
 
-Primary notebooks:
+| Table | Description | Reproducible Source |
+|---|---|---|
+| **Table S0–S2** | Cohort inventory, mask definitions, convergence/QC funnels, and experimental reference metadata | [`analysis/active_masked_cohorts.tsv`](../analysis/active_masked_cohorts.tsv), [`analysis/kv21_active_masked_cohort.tsv`](../analysis/kv21_active_masked_cohort.tsv), [`docs/workflows/A3M_PROVENANCE.md`](workflows/A3M_PROVENANCE.md), [`analysis/post_relaxation/run_kv21_model_stratification_and_qc_funnel.py`](../analysis/post_relaxation/run_kv21_model_stratification_and_qc_funnel.py) |
+| **Table S3** | AF2 model-stratified QC survival & split-half / sampling-depth stability | [`analysis/post_relaxation/run_kv21_model_stratification_and_qc_funnel.py`](../analysis/post_relaxation/run_kv21_model_stratification_and_qc_funnel.py), [`analysis/post_relaxation/run_sampling_depth_and_splithalf_check.py`](../analysis/post_relaxation/run_sampling_depth_and_splithalf_check.py) |
+| **Table S4–S5** | Cross-channel seed-clustered distance & RMSF statistics | [`analysis/statistics_revision/All_channels_reproducible_statistics.ipynb`](../analysis/statistics_revision/All_channels_reproducible_statistics.ipynb), [`analysis/statistics_revision/Kv21_sampling_breadth_statistics.ipynb`](../analysis/statistics_revision/Kv21_sampling_breadth_statistics.ipynb), [`notebooks/statistics/01_distance_distribution_statistics.ipynb`](../notebooks/statistics/01_distance_distribution_statistics.ipynb) |
+| **Table S6** | Complete 18-cohort pre- vs. post-relaxation MolProbity clashscore & functional preservation audit (10,000 unpaired whole-seed bootstraps) | [`paperFigures/AllChannels_PostRelaxation_Validation.ipynb`](../paperFigures/AllChannels_PostRelaxation_Validation.ipynb), [`analysis/post_relaxation/run_post_relaxation_audit.py`](../analysis/post_relaxation/run_post_relaxation_audit.py) |
 
-- `nav15/Nav15_WT_experimental_RMSD.ipynb`
-- `nav15/Nav15_QQQ_experimental_RMSD.ipynb`
+---
 
-The notebooks report retained-model counts, completeness, overall/core and regional RMSD,
-core-aligned versus locally aligned measurements, masked-minus-vanilla median differences, and
-effect-size summaries. WT and QQQ outputs are under `nav15/dataRMSD/analysis/wt/` and
-`nav15/dataRMSD/analysis/qqq/`.
+## Palette & visual styling
 
-The main-text comparison emphasizes 8VYJ as the native full-length open reference and 7FBS as the
-engineered QQQ-open reference. The broader experimental panel remains available as supplemental
-state context.
-
-## Kv2.1 experimental RMSD
-
-Primary notebooks:
-
-- `kv21/Kv21_WT_experimental_RMSD.ipynb`
-- `kv21/Kv21_L403A_experimental_RMSD.ipynb`
-- `kv21/Kv21_F412L_experimental_RMSD.ipynb`
-- `kv21/Kv21_WT_mutants_RMSD_comparison.ipynb`
-
-8SD3 is the mutation-matched WT reference and 8SDA is the L403A reference. For F412L, 8SDA is used
-only as an L403A-like state comparator because no mutation-matched experimental F412L structure is
-available.
-
-## Figure outputs
-
-The executed notebooks are the reproducible source for the publication figures. Rendered images and
-source tables are generated from those notebooks and are intentionally kept out of Git when they are
-available in the companion data repository.
+Shared sequence and protocol colors are defined in [`palette.txt`](../palette.txt) and implemented in [`shared/plotting.py`](../shared/plotting.py).

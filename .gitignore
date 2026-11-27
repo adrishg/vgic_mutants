@@ -65,3 +65,7 @@ scratch/
 **/.DS_Store
 .vscode/
 .idea/
+
+# Built by scripts/filtering/build_nav15_collaborator_folder.py: a deliverable folder of data
+# files to hand out, not repository content.
+analysis/filter_chain/nav15/nav15_filter_verdicts_for_collaborator_*/
