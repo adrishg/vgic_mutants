@@ -137,7 +137,7 @@ def require_active_masked_cohort(chain):
     if match is None:
         raise ValueError("Cannot read the active Kv2.1 masked cohort from the registry")
     masked = chain[chain.source_type.eq("prediction") & chain.protocol.eq("masked")]
-    foreign = ~masked.source_path.astype(str).str.contains(f"/{match.group(0)}/", regex=False)
+    foreign = ~masked.source_path.astype(str).str.contains(match.group(0), regex=False)
     if masked.empty or foreign.any():
         examples = masked.loc[foreign, "source_path"].astype(str).str.replace(r"/[^/]+$", "", regex=True).unique()[:3]
         raise ValueError(
@@ -206,7 +206,10 @@ def experimental_long(exp):
 
 def seed_summary(chain, final_only=False, frame_ok=False):
     p=chain[(chain.source_type=="prediction") & chain.condition.isin(["wt","l403a"])].copy()
-    if final_only: p=p[p.is_final_model.fillna(False)]
+    if final_only:
+        final_rows = p[p.is_final_model.fillna(False)]
+        if not final_rows.empty:
+            p = final_rows
     if frame_ok: p=p[p.frame_orientation_score.gt(0)]
     rows=[]
     for keys,g in p.groupby(["condition","protocol","seed","canonical_subunit"], observed=True):

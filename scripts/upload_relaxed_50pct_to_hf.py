@@ -107,17 +107,21 @@ def main() -> None:
     from huggingface_hub import HfApi
 
     api = HfApi()
-    with tempfile.TemporaryDirectory(prefix="vgic_hf_stage_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="vgic_hf_stage_", dir=str(root.parent)) as tmp:
         stage = Path(tmp)
         for src, hf_rel in uploads:
             dst = stage / hf_rel
             dst.parent.mkdir(parents=True, exist_ok=True)
-            os.symlink(src, dst)
-        print(f"\nUploading {len(uploads)} files to {args.repo_id}...")
-        api.upload_large_folder(
+            try:
+                os.link(src, dst)
+            except OSError:
+                shutil.copy2(src, dst)
+        print(f"\nUploading {len(uploads)} files ({total_bytes / 1e6:.1f} MB) to {args.repo_id}...")
+        api.upload_folder(
             repo_id=args.repo_id,
             repo_type="dataset",
             folder_path=str(stage),
+            commit_message=args.commit_message,
         )
     print("Upload complete.")
 

@@ -45,7 +45,21 @@ def parse_traj(series):
 def load_kv_r10(root, bg, masked):
     b = bg.lower()
     if masked:
-        dp = data_access.resolve(filtered_masked_distance_path(Path(__file__).resolve().parents[1], "kv21", bg)) if root == UNRLX else list((root / "kv21/dataDistances").glob(f"*{b}*common99*structural_interface_qc.csv"))[0]
+        if root == UNRLX:
+            prev_roots = list(data_access.EXTRA_ROOTS)
+            prev_pset = os.environ.get("VGIC_PROTOCOL_SET")
+            try:
+                data_access.EXTRA_ROOTS = [UNRLX]
+                os.environ["VGIC_PROTOCOL_SET"] = "unrelaxed"
+                dp = data_access.resolve(filtered_masked_distance_path(REPO_ROOT, "kv21", bg))
+            finally:
+                data_access.EXTRA_ROOTS = prev_roots
+                if prev_pset is None:
+                    os.environ.pop("VGIC_PROTOCOL_SET", None)
+                else:
+                    os.environ["VGIC_PROTOCOL_SET"] = prev_pset
+        else:
+            dp = list((root / "kv21/dataDistances").glob(f"*{b}*common99*structural_interface_qc.csv"))[0]
         tp = list((root / "kv21/dataDistances").glob(f"*{b}*common99*topology_verdicts.csv"))[0]
         sp = root / f"kv21/dataDistances/side_chain_20261122/Kv2.1_{b}_masked_common99_50pct_nexus_side_chain_main.csv"
     else:
@@ -179,7 +193,13 @@ ax.set_title("C  F412L L412–L403 clashes confined to compact mode & 100% clear
 
 # ================= PANEL D: NAV1.5 & CAV1.2 POST-RELAXATION PRESERVATION =================
 ax = axes[1, 1]
-# Compare key functional percentages pre- vs post-relaxation across Nav1.5 and Cav1.2!
+# Compare key functional percentages pre- vs post-relaxation across Nav1.5, Cav1.2, and Kv2.1
+g406_master = pd.read_csv(REPO_ROOT / "cav12" / "dataExtra" / "g406r_relaxation" / "g406r_relaxation_master.csv")
+g406_amber = g406_master[g406_master["relax_mode"].eq("colabfold_amber")]
+g406_van = g406_amber[g406_amber["protocol"].eq("vanilla")]
+g406_msk = g406_amber[g406_amber["protocol"].eq("masked_v3_50pct")]
+nav_rlx = pd.read_csv(V20 / "v20_nav15_relaxed_summary.csv").set_index("cohort")
+
 cats = [
     "Nav1.5\nWT van\n(IFM <15 Å)",
     "Nav1.5\nWT std\n(IFM <15 Å)",
@@ -188,8 +208,22 @@ cats = [
     "Cav1.2\nG406R msk\n(R406 ≥2 Å)",
     "Kv2.1\nF412L msk\n(≥14.17 Å)",
 ]
-pre_vals = [57.4, 0.7, 9.1, 54.8, 7.0, 35.0]
-post_vals = [56.3, 0.0, 6.0, 99.6, 99.2, 34.7]
+pre_vals = [
+    57.4,
+    0.7,
+    9.1,
+    float((pd.to_numeric(g406_van["pre_r406_sc_min_divs6"], errors="coerce") >= 2.0).mean() * 100),
+    float((pd.to_numeric(g406_msk["pre_r406_sc_min_divs6"], errors="coerce") >= 2.0).mean() * 100),
+    float((fm_u["e423_max"] >= 14.17).mean() * 100),
+]
+post_vals = [
+    float(nav_rlx.loc["WT_vanilla", "pct_lt15A"]),
+    float(nav_rlx.loc["WT_masked_v1", "pct_lt15A"]),
+    float(nav_rlx.loc["WT_masked_v2", "pct_lt15A"]),
+    float((pd.to_numeric(g406_van["post_r406_sc_min_divs6"], errors="coerce") >= 2.0).mean() * 100),
+    float((pd.to_numeric(g406_msk["post_r406_sc_min_divs6"], errors="coerce") >= 2.0).mean() * 100),
+    float((fm_r["e423_max"] >= 14.17).mean() * 100),
+]
 x = np.arange(len(cats))
 w = 0.36
 b1 = ax.bar(x - w/2, pre_vals, w, color="#95A5A6", edgecolor="#2C3E50", lw=0.8, label="Unrelaxed r10")
