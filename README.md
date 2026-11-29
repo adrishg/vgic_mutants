@@ -2,7 +2,7 @@
 
 Analysis, quality-control, relaxation, and publication-figure repository for the manuscript **“Targeted MSA Masking Reshapes Structural Sampling in Mutant Voltage-Gated Ion Channels.”**
 
-- **Ensembles & derived tables (Hugging Face):** [`adrishgz/vgic-mutant-structural-ensembles`](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles)
+- **Ensembles, input MSAs & derived tables (Hugging Face):** [`adrishgz/vgic-mutant-structural-ensembles`](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles) *(20 relaxed PDB `.zip` archives, 18 gzipped vanilla/50%-masked MSAs under `msas/`, and 193 relaxed derived tables)*
 - **Companion masking & ColabFold generation workflow:** [`adrishg/targetedMasking`](https://github.com/adrishg/targetedMasking) *(generates the 50%-masked A3M alignments and AlphaFold2 ensembles analyzed here)*
 - **Complete manuscript figure & notebook map:** [`docs/FIGURE_INDEX.md`](docs/FIGURE_INDEX.md)
 
@@ -15,7 +15,7 @@ This repository contains **code and pre-executed analysis notebooks only** — n
 ### Dataset default: 50% ColabFold Amber-relaxed (`r10`) ensembles
 
 - **Primary dataset (`VGIC_PROTOCOL_SET=relaxed_50pct`, default):** All 18 production cohorts (**6 CaV1.2, 6 Kv2.1, 6 NaV1.5; 9,000 terminal `r10` models**) relaxed with ColabFold Amber (`openmm`, restrained heavy atoms), plus the **1,000-model CaV1.2 G406R `sc_free_gb`** side-chain-free sensitivity cohort.
-  - Global MolProbity clashscores drop **88–97%** across all 18 cohorts (from `27.9–47.8` unrelaxed to `1.40–3.71` post-relaxation) while every functional conformational phenotype is preserved (`Cα` displacement ≤0.12 Å).
+  - Global MolProbity clashscores drop **88–97%** across all 18 cohorts (from `27.9–47.8` unrelaxed to `1.40–3.71` post-relaxation) while every functional conformational phenotype is preserved (`Cα` displacement `0.11–0.26 Å`).
 - **Multi-recycle convergence subset (`VGIC_PROTOCOL_SET=unrelaxed`):** Two top-level notebooks — [`RecycleRetention_AllProtocols.ipynb`](RecycleRetention_AllProtocols.ipynb) and [`SamplingDepth_AllOK3_vs_First100.ipynb`](SamplingDepth_AllOK3_vs_First100.ipynb) — evaluate multi-recycle convergence (`r0–r10`) and trajectory-depth stability across the full unrelaxed trajectories.
 
 ---
@@ -123,7 +123,7 @@ All manuscript figures and visible plot labels use **experimental structure numb
 ## Documentation
 
 - [`docs/FIGURE_INDEX.md`](docs/FIGURE_INDEX.md) — Exact mapping from manuscript Figures 1–7, Supplementary Figures S1–S8, and Tables S0–S6 to notebooks and scripts.
-- [`docs/dataset_state/RELAXED_50PCT_HF_MANIFEST.md`](docs/dataset_state/RELAXED_50PCT_HF_MANIFEST.md) — Complete file manifest (187 files, 654.1 MB) for the Hugging Face `relaxed_50pct` release.
+- [`docs/dataset_state/RELAXED_50PCT_HF_MANIFEST.md`](docs/dataset_state/RELAXED_50PCT_HF_MANIFEST.md) — File manifest for the Hugging Face `relaxed_50pct` release (193 derived tables, 20 relaxed PDB `.zip` archives, and 18 gzipped cohort MSAs).
 - [`docs/workflows/RMSD_WORKFLOW.md`](docs/workflows/RMSD_WORKFLOW.md) — Experimental-comparison RMSD pipeline.
 - [`docs/workflows/A3M_PROVENANCE.md`](docs/workflows/A3M_PROVENANCE.md) — Production 50% masked A3M provenance.
 - [`docs/workflows/MOLPROBITY_ANALYSIS.md`](docs/workflows/MOLPROBITY_ANALYSIS.md) — Local `phenix.clashscore` MolProbity audit workflow.
