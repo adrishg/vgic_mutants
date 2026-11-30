@@ -57,7 +57,7 @@ pytest
 | **4. Kv2.1 L403A & F412L** | Does masking unlock the 8SDA-like pore–VSD coupling shift (`E423–N179`) and hydrophobic-nexus geometry under 4-step structural/topology QC? *(Figs. 4–5)* | [`paperFigures/Kv21_50pct_S6_shift_comparison.ipynb`](paperFigures/Kv21_50pct_S6_shift_comparison.ipynb), [`kv21/Kv21_distanceDistribution_vsExperimental.ipynb`](kv21/Kv21_distanceDistribution_vsExperimental.ipynb), [`kv21/Kv21_L403A_conformational_validation.ipynb`](kv21/Kv21_L403A_conformational_validation.ipynb), [`kv21/Kv21_F412L_mutationSite_analysis.ipynb`](kv21/Kv21_F412L_mutationSite_analysis.ipynb) |
 | **5. NaV1.5 WT & IFM→QQQ** | Does mask design (Standard v1 vs. Restricted v2) control IFM-latch disengagement (`F/Q1170–N1343/N1449`) and pore geometry? *(Fig. 6)* | [`nav15/Nav15_IFM_latching_analysis.ipynb`](nav15/Nav15_IFM_latching_analysis.ipynb), [`paperFigures/Nav15_figure5_pore_panels.ipynb`](paperFigures/Nav15_figure5_pore_panels.ipynb), [`nav15/Nav15_pore_shape_analysis.ipynb`](nav15/Nav15_pore_shape_analysis.ipynb), [`nav15/Nav15_QQQ_mutationSite_analysis.ipynb`](nav15/Nav15_QQQ_mutationSite_analysis.ipynb) |
 | **6. CaV1.2 Timothy Syndrome (G402S, G406R)** | Does masking expose DI-S6/DIV-S6 register shifts, IS6 coupling, and steric accommodation at R406 (Amber vs. `sc_free_gb`)? *(Fig. 7)* | [`paperFigures/CaV12_50pct_mutant_comparison.ipynb`](paperFigures/CaV12_50pct_mutant_comparison.ipynb), [`cav12/Cav12_G402S_mutationSite_analysis.ipynb`](cav12/Cav12_G402S_mutationSite_analysis.ipynb), [`cav12/Cav12_G406R_mutationSite_analysis.ipynb`](cav12/Cav12_G406R_mutationSite_analysis.ipynb), [`cav12/Cav12_G406R_relaxation_analysis.ipynb`](cav12/Cav12_G406R_relaxation_analysis.ipynb), [`cav12/Cav12_Timothy_S6_register_analysis.ipynb`](cav12/Cav12_Timothy_S6_register_analysis.ipynb) |
-| **7. Post-relaxation & MolProbity validation** | Do steric clashes clear (`−88%` to `−97%`) while all mechanistic signals survive across all 18 cohorts? *(Fig. S8, Table S6)* | [`paperFigures/AllChannels_PostRelaxation_Validation.ipynb`](paperFigures/AllChannels_PostRelaxation_Validation.ipynb), [`cav12/Cav12_MolProbity_clashscore_analysis.ipynb`](cav12/Cav12_MolProbity_clashscore_analysis.ipynb), [`kv21/Kv21_MolProbity_clashscore_analysis.ipynb`](kv21/Kv21_MolProbity_clashscore_analysis.ipynb), [`nav15/Nav15_MolProbity_clashscore_analysis.ipynb`](nav15/Nav15_MolProbity_clashscore_analysis.ipynb) |
+| **7. Post-relaxation & MolProbity validation** | Do steric clashes clear (`−88%` to `−97%`) while all mechanistic signals survive across all 18 cohorts? *(Fig. S7, Table S5C)* | [`paperFigures/AllChannels_PostRelaxation_Validation.ipynb`](paperFigures/AllChannels_PostRelaxation_Validation.ipynb), [`cav12/Cav12_MolProbity_clashscore_analysis.ipynb`](cav12/Cav12_MolProbity_clashscore_analysis.ipynb), [`kv21/Kv21_MolProbity_clashscore_analysis.ipynb`](kv21/Kv21_MolProbity_clashscore_analysis.ipynb), [`nav15/Nav15_MolProbity_clashscore_analysis.ipynb`](nav15/Nav15_MolProbity_clashscore_analysis.ipynb) |
 | **8. Cross-channel reproducible statistics** | Seed-clustered inference, paired/unpaired bootstraps, and AF2 model-stratified sensitivity checks. | [`analysis/statistics_revision/All_channels_reproducible_statistics.ipynb`](analysis/statistics_revision/All_channels_reproducible_statistics.ipynb), [`analysis/statistics_revision/Kv21_sampling_breadth_statistics.ipynb`](analysis/statistics_revision/Kv21_sampling_breadth_statistics.ipynb), [`notebooks/statistics/01_distance_distribution_statistics.ipynb`](notebooks/statistics/01_distance_distribution_statistics.ipynb) |
 
 ---
@@ -79,14 +79,15 @@ pytest
 ├── README.md
 ├── RecycleRetention_AllProtocols.ipynb          # Multi-recycle (r0–r10) convergence retention
 ├── SamplingDepth_AllOK3_vs_First100.ipynb       # Sampling-depth sensitivity (r0–r10)
-├── paperFigures/                                # Publication figure notebooks & builders (Figs. 1–7, S1–S8)
+├── paperFigures/                                # Publication figure notebooks & builders (Figs. 1–7, S1–S7)
+│   ├── Supplementary_Figures_S1_to_S7.ipynb     # Pre-executed gallery & runner for Figs. S1–S7
 │   ├── AllChannels_PostRelaxation_Validation.ipynb
 │   ├── CrossChannel_WT_RMSF.ipynb
 │   ├── Figure2B_CrossChannel_DistanceSampling.ipynb
 │   ├── Kv21_50pct_S6_shift_comparison.ipynb
 │   ├── Nav15_figure5_pore_panels.ipynb
 │   ├── CaV12_50pct_mutant_comparison.ipynb
-│   └── build_supp_fig_s8_post_relaxation.py
+│   └── build_supp_fig_s1..s7_*.py
 ├── cav12/                                       # CaV1.2 notebooks (distances, RMSD, RMSF, MolProbity, G406R relax) + experimental PDBs
 ├── kv21/                                        # Kv2.1 notebooks (distances, RMSD, RMSF, MolProbity, conformational validation) + PDBs
 ├── nav15/                                       # NaV1.5 notebooks (distances, RMSD, RMSF, MolProbity, IFM latching, pore shape) + PDBs
@@ -122,7 +123,7 @@ All manuscript figures and visible plot labels use **experimental structure numb
 
 ## Documentation
 
-- [`docs/FIGURE_INDEX.md`](docs/FIGURE_INDEX.md) — Exact mapping from manuscript Figures 1–7, Supplementary Figures S1–S8, and Tables S0–S6 to notebooks and scripts.
+- [`docs/FIGURE_INDEX.md`](docs/FIGURE_INDEX.md) — Exact mapping from manuscript Figures 1–7, Supplementary Figures S1–S7, and Tables S0–S6 to notebooks and scripts.
 - [`docs/dataset_state/RELAXED_50PCT_HF_MANIFEST.md`](docs/dataset_state/RELAXED_50PCT_HF_MANIFEST.md) — File manifest for the Hugging Face `relaxed_50pct` release (193 derived tables, 20 relaxed PDB `.zip` archives, and 18 gzipped cohort MSAs).
 - [`docs/workflows/RMSD_WORKFLOW.md`](docs/workflows/RMSD_WORKFLOW.md) — Experimental-comparison RMSD pipeline.
 - [`docs/workflows/A3M_PROVENANCE.md`](docs/workflows/A3M_PROVENANCE.md) — Production 50% masked A3M provenance.
