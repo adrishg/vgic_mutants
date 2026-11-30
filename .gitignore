@@ -30,6 +30,7 @@
 
 # Figuras y salidas renderizadas
 *.png
+!docs/assets/Figure_1.png
 *.pdf
 *.tiff
 *.tif

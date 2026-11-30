@@ -6,6 +6,12 @@ Analysis, quality-control, relaxation, and publication-figure repository for the
 - **Companion masking & ColabFold generation workflow:** [`adrishg/targetedMasking`](https://github.com/adrishg/targetedMasking) *(generates the 50%-masked A3M alignments and AlphaFold2 ensembles analyzed here)*
 - **Complete manuscript figure & notebook map:** [`docs/FIGURE_INDEX.md`](docs/FIGURE_INDEX.md)
 
+<p align="center">
+  <img src="docs/assets/Figure_1.png" alt="Overview and conceptual rationale of targeted MSA masking for structural ensemble sampling (Figure 1)" width="100%">
+</p>
+
+*Figure 1. Overview and conceptual rationale of targeted 50% MSA masking for AlphaFold2 structural ensemble sampling, recycle-convergence and quality filtering, and downstream mechanistic hypothesis generation.*
+
 ---
 
 ## Repository scope
