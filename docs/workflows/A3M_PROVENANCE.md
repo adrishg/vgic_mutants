@@ -1,3 +1,5 @@
+> **Update (2026-12 release):** All 18 production vanilla and 50%-masked A3M alignments are now publicly distributed under `msas/` in the Hugging Face dataset [`adrishgz/vgic-mutant-structural-ensembles`](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles). Historical notes below reflect pre-release internal provenance checks.
+
 # A3M provenance
 
 The production A3M files are not distributed with this repository. The

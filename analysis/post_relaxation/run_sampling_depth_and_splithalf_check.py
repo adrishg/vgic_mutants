@@ -13,6 +13,7 @@ from shared.dataset_selection import filtered_masked_distance_path
 ROOT = Path(os.environ.get("VGIC_UNRELAXED_DATA_ROOT", os.environ.get("VGIC_DATA_ROOT", ".")))
 D_KV = ROOT / "kv21/dataDistances"
 OUT = Path(__file__).resolve().parent / "outputs"
+OUT.mkdir(parents=True, exist_ok=True)
 
 RNG = np.random.default_rng(20261125)
 

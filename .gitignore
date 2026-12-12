@@ -1,11 +1,10 @@
 # ---------------------------------------------------------------------------
-# Este repositorio contiene CÓDIGO, no datos.
-# Los datos viven en Hugging Face y en el almacenamiento del cluster.
-# Nada de Git LFS: si un archivo es lo bastante grande como para necesitarlo,
-# no va aquí.
+# This repository tracks CODE, not raw structural data.
+# Large PDB ensembles and derived CSV/NPY tables live on Hugging Face.
+# No Git LFS: files large enough to require LFS belong on Hugging Face.
 # ---------------------------------------------------------------------------
 
-# Datos generados por el pipeline
+# Pipeline-generated data tables
 *.csv
 *.csv.gz
 *.tsv
@@ -22,13 +21,13 @@
 *.fa
 *.a3m
 
-# Estructuras predichas (las de referencia en */experimental/ sí se versionan)
+# Predicted structures (experimental reference structures under */experimental/ are tracked)
 *.cif
 !*/experimental/*.cif
 *.pdb
 !*/experimental/*.pdb
 
-# Figuras y salidas renderizadas
+# Rendered figures and plots (only the README overview Figure 1 is tracked)
 *.png
 !docs/assets/Figure_1.png
 *.pdf
@@ -37,14 +36,14 @@
 *.svg
 *.eps
 
-# Logs y resúmenes de corrida (son resultados, no configuración)
+# Run logs and summaries
 *.log
 *run_summary.json
 *run_metadata.json
 *merge_summary.json
 *_recompute_summary.json
 
-# Notebooks: los outputs no se versionan (usar nbstripout)
+# Notebooks
 .ipynb_checkpoints/
 **/.ipynb_checkpoints/
 
@@ -57,16 +56,16 @@ __pycache__/
 venv/
 *.egg-info/
 
-# Scratch local
+# Local scratch
 tmp/
 scratch/
 
-# macOS / editores
+# macOS / editors
 .DS_Store
 **/.DS_Store
 .vscode/
 .idea/
 
-# Built by scripts/filtering/build_nav15_collaborator_folder.py: a deliverable folder of data
-# files to hand out, not repository content.
+# Local collaborator export folder
 analysis/filter_chain/nav15/nav15_filter_verdicts_for_collaborator_*/
+analysis/post_relaxation/outputs/

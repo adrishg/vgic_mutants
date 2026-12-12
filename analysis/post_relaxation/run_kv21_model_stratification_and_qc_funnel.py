@@ -13,6 +13,7 @@ _DATA_ROOT = Path(os.environ.get("VGIC_DATA_ROOT", "."))
 D_KV = _DATA_ROOT / "kv21" / "dataDistances"
 D_RMSF = _DATA_ROOT / "kv21" / "dataRMSF" / "qc"
 OUT = Path(__file__).resolve().parent / "outputs"
+OUT.mkdir(parents=True, exist_ok=True)
 
 def parse_meta(df, col="bn"):
     out = pd.DataFrame(index=df.index)

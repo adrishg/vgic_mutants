@@ -4,7 +4,7 @@
 This is the repository-native version of the analysis behind the main Kv2.1 result:
 default AlphaFold2 moves the L403A pore-VSD interface in the direction opposite to the
 experimental 8SD3-to-8SDA change, and targeted masking removes that directional bias
-without recovering the magnitude, the graded profile along S6, or the subunit asymmetry.
+recovering both the positive sign and graded spatial profile along S6 (~24% of experimental amplitude; cosine +0.975, MAD 1.54 A) under Step-4 topology QC (pass --no-topology-filter for the historical pre-topology ablation), or the subunit asymmetry.
 
 Two coordinate families are evaluated with identical machinery so that the specificity
 claim is a like-for-like comparison:
@@ -25,8 +25,12 @@ those seed-balanced means within one protocol. The experimental target is the
 whole-seed bootstrap resampling over seeds common to all four cohorts.
 
 All four cohorts are read from the publication filter
-(``_all_ok_rmsd_3A_structural_interface_qc``) so that vanilla and masked, WT and mutant,
-pass through the same convergence, structural-integrity and pore-VSD interface QC.
+(``_all_ok_rmsd_3A_structural_interface_qc``) and filtered by the reference-free
+four-step topology verdicts (``*_topology_verdicts.csv``, ``topology_ok == True``)
+by default so that vanilla and masked, WT and mutant, pass through the exact same
+convergence, structural-integrity, pore-VSD interface, and topology QC reported in
+Figure 4D and Draft 3. Pass ``--no-topology-filter`` to reproduce the historical
+pre-topology ablation.
 """
 
 from __future__ import annotations
@@ -56,7 +60,7 @@ from shared.seed_block_statistics import (  # noqa: E402
 )
 
 BASE_SEED = 20261118
-BOOTSTRAP_REPLICATES = 2000
+BOOTSTRAP_REPLICATES = 10000
 DEFAULT_OUTPUT = ROOT / "analysis/statistics_revision/kv21_landmark_direction"
 EXPERIMENTAL_DIR = ROOT / "kv21/experimental"
 
@@ -407,6 +411,11 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--bootstrap-replicates", type=int, default=BOOTSTRAP_REPLICATES)
     parser.add_argument("--random-seed", type=int, default=BASE_SEED)
+    parser.add_argument(
+        "--no-topology-filter",
+        action="store_true",
+        help="Disable Step-4 reference-free topology QC (historical pre-topology ablation).",
+    )
     arguments = parser.parse_args()
     arguments.output.mkdir(parents=True, exist_ok=True)
 
@@ -422,6 +431,36 @@ def main() -> None:
     for key, relative in COHORTS.items():
         path = data_access.resolve(relative)
         frame = parse_trajectory_metadata(pd.read_csv(path, low_memory=False))
+        if not arguments.no_topology_filter:
+            import os
+            cond_l = key[0].lower()
+            search_dirs = [path.parent]
+            env_root = os.environ.get("VGIC_DATA_ROOT")
+            if env_root:
+                search_dirs.append(Path(env_root) / "kv21" / "dataDistances")
+            topo_path = None
+            for sdir in search_dirs:
+                if not sdir.is_dir():
+                    continue
+                if key[1] == "vanilla":
+                    cand = sdir / f"26-02-11_Kv2.1_{cond_l}_vanilla_topology_verdicts.csv"
+                    if cand.is_file():
+                        topo_path = cand
+                        break
+                else:
+                    hits = sorted(sdir.glob(f"*{cond_l}*common99*topology_verdicts.csv"))
+                    if hits:
+                        topo_path = hits[0]
+                        break
+            if topo_path is None:
+                raise FileNotFoundError(f"Missing Step-4 topology verdicts for {key} in {search_dirs}")
+            topo = pd.read_csv(topo_path, usecols=["pdb_file", "topology_ok"])
+            ok_names = set(
+                topo.loc[topo["topology_ok"] == True, "pdb_file"].map(lambda x: Path(str(x)).name)
+            )
+            frame = frame.loc[
+                frame["pdb_file"].map(lambda x: Path(str(x)).name).isin(ok_names)
+            ].copy()
         raw_frames[key] = frame
         cohorts[key] = {
             "pore_vsd": structure_level_values(frame, pore_vsd_columns(frame)),
@@ -429,6 +468,7 @@ def main() -> None:
         }
         provenance.append({
             "condition": key[0], "protocol": key[1], "path": str(path),
+            "topology_qc": "Step-4 topology_ok" if not arguments.no_topology_filter else "none",
             "retained_snapshots": int(len(frame)),
             "retained_trajectories": int(frame.groupby(["seed", "model_number"]).ngroups),
             "n_seed_labels": int(frame["seed"].nunique()),

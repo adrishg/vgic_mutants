@@ -58,6 +58,8 @@ def test_cached_qc_table_wins_over_unfiltered_fallback(tmp_path, monkeypatch):
 
 def test_g402s_figure_uses_all_prespecified_matched_ca_pairs_without_categories():
     root = data_access.REPO_ROOT
+    if not (root / 'analysis/statistics_revision/paired_seed_v2/g402s_matched_ca_partner_statistics.csv').is_file():
+        pytest.skip('Requires locally generated paired_seed_v2 summary CSVs (gitignored)')
     effects, source, figure = plot_g402s_paired_revision(root)
     partners = [
         "PHE1519", "VAL1520", "ALA1521", "VAL1522", "ILE1523", "MET1524",
@@ -74,6 +76,8 @@ def test_g402s_figure_uses_all_prespecified_matched_ca_pairs_without_categories(
 
 
 def test_r406_screen_is_named_as_screen_and_shown_with_conditional_contacts():
+    if not (data_access.REPO_ROOT / 'analysis/statistics_revision/paired_seed_v2/g406r_screen_denominators.csv').is_file():
+        pytest.skip('Requires locally generated paired_seed_v2 summary CSVs (gitignored)')
     summary, figure = plot_g406r_screen_and_contacts(data_access.REPO_ROOT)
     assert set(summary.partner_residue) == {"screen_only", "ASP1528", "ASP1533"}
     assert set(summary.atom_selection_rule) == {"side_chain_non_hydrogen_atoms"}

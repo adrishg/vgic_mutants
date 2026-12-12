@@ -1,3 +1,5 @@
+> **Scope note (Final Manuscript):** In the final manuscript, `filter_stats/filter_chain.py` provides the active reference-free four-step topology QC screen (`Step-4 topology QC`). The legacy `filter_stats/pipeline/stats.py` linear mixed-effects (LMM) module is archived and is **not** used in the final manuscript, which uses nonparametric whole-seed cluster bootstrapping, empirical Q–Q plots, and quantile shift functions.
+
 # User guide: inputs and settings
 
 The pipeline runs on one dataset described by a config file:

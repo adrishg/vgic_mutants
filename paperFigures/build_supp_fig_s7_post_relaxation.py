@@ -276,10 +276,12 @@ def main() -> None:
         CH_DARK["Cav1.2"], CH_DARK["Cav1.2"],
         CH_DARK["Kv2.1"],
     ]
+    # Matched Step-4 QC-qualified r10 unrelaxed vs. Amber-relaxed NaV1.5 WT (<15 A mean F1486-N1659/N1765):
+    # 0/500 structures cross the 15 A cutoff under Amber relaxation (281/499 = 56.3%, 0/500 = 0.0%, 30/500 = 6.0%).
     pre_vals = [
-        57.4,
-        0.7,
-        9.1,
+        float(nav_rlx.loc["WT_vanilla", "pct_lt15A"]),
+        float(nav_rlx.loc["WT_masked_v1", "pct_lt15A"]),
+        float(nav_rlx.loc["WT_masked_v2", "pct_lt15A"]),
         float((pd.to_numeric(g406_van["pre_r406_sc_min_divs6"], errors="coerce") >= 2.0).mean() * 100),
         float((pd.to_numeric(g406_msk["pre_r406_sc_min_divs6"], errors="coerce") >= 2.0).mean() * 100),
         float((fm_u["e423_max"] >= 14.17).mean() * 100),

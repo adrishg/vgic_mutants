@@ -14,6 +14,7 @@ _DATA_ROOT = Path(os.environ.get("VGIC_DATA_ROOT", "."))
 D_KV = _DATA_ROOT / "kv21" / "dataDistances"
 D_EX = _DATA_ROOT / "kv21" / "dataExtra"
 OUT = Path(__file__).resolve().parent / "outputs"
+OUT.mkdir(parents=True, exist_ok=True)
 
 def load_kv21_topo(bg: str, is_masked: bool) -> pd.DataFrame:
     b = bg.lower()
@@ -33,11 +34,24 @@ def load_kv21_topo(bg: str, is_masked: bool) -> pd.DataFrame:
     m = df.merge(topo[["bn", "topology_ok"]], on="bn", how="inner")
     m = m[m["topology_ok"] == True].copy()
     if sf.exists():
-        sc = pd.read_csv(sf)
-        scol = [c for c in sc.columns if "pdb" in c.lower() or "model_name" in c.lower() or "file" in c.lower()][0]
-        sc["bn"] = sc[scol].map(lambda x: Path(str(x)).name)
-        new_cols = [c for c in sc.columns if c not in m.columns] + ["bn"]
-        m = m.merge(sc[new_cols], on="bn", how="left")
+        # Strictly replace legacy nexus distance columns with unified side_chain_20261122
+        # (all non-hydrogen side-chain atoms) across both main and extra tables.
+        sf_extra = sf.with_name(sf.name.replace("_main.csv", "_extra.csv"))
+        sc_parts = []
+        for sp in (sf, sf_extra):
+            if not sp.exists():
+                continue
+            part = pd.read_csv(sp)
+            scol = [c for c in part.columns if "pdb" in c.lower() or "model_name" in c.lower() or "file" in c.lower()][0]
+            part["bn"] = part[scol].map(lambda x: Path(str(x)).name)
+            sc_parts.append(part.drop(columns=[scol]).set_index("bn"))
+        sc = sc_parts[0]
+        for extra_p in sc_parts[1:]:
+            sc = sc.join(extra_p[[c for c in extra_p.columns if c not in sc.columns]], how="outer")
+        sc = sc.reset_index()
+        replace_cols = [c for c in sc.columns if c != "bn"]
+        m = m.drop(columns=[c for c in replace_cols if c in m.columns], errors="ignore")
+        m = m.merge(sc, on="bn", how="left")
     m["seed"] = m["bn"].str.extract(r"seed_(\d+)")[0].astype(int)
     m["model"] = m["bn"].str.extract(r"model_(\d+)")[0].astype(int)
     rec = m["bn"].str.extract(r"\.r(\d+)\.pdb$")[0]

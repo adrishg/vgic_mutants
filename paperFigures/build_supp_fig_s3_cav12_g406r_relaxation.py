@@ -30,9 +30,10 @@ from PIL import Image
 REPO = Path(__file__).resolve().parents[1]
 RLX_ROOT = Path(os.environ.get("VGIC_RELAXED_DATA_ROOT", os.environ.get("VGIC_DATA_ROOT", str(REPO))))
 sys.path.insert(0, str(REPO))
+from shared import data_access
 from shared.plotting import CAV12_PALETTE
 
-DATA_CSV = REPO / "cav12/dataExtra/g406r_relaxation/g406r_relaxation_master.csv"
+DATA_CSV = (REPO / "cav12/dataExtra/g406r_relaxation/g406r_relaxation_master.csv") if (REPO / "cav12/dataExtra/g406r_relaxation/g406r_relaxation_master.csv").is_file() else data_access.resolve("cav12/dataExtra/g406r_relaxation/g406r_relaxation_master.csv")
 OUT_DIR = Path(os.environ.get("VGIC_SUPP_OUT_DIR", str(REPO / "docs" / "figures" / "supplementary")))
 CHIMERA_PNG = Path(os.environ.get("VGIC_FIGS3D_PNG", str(RLX_ROOT / "cav12" / "dataExtra" / "g406r_relaxation" / "SuppFigS3D_G406R_Amber_vs_GBn2.png")))
 OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -113,7 +114,7 @@ def build_figure():
     van_gb_t = 100.0 * (van_gb["post_r406_sc_t1531"] < 2.0).mean()
     axA.text(
         0.03, 0.96,
-        f"Resolved (pre < 2.0 Å → post ≥ 2.0 Å):\n"
+        f"Steric overlaps (< 2.0 Å): pre → post\n"
         f"  Masked: {msk_pre_t:.1f}% → {msk_cf_t:.1f}% (Amber) / {msk_gb_t:.1f}% (GBn2)\n"
         f"  Vanilla: {van_pre_t:.1f}% → {van_cf_t:.1f}% (Amber) / {van_gb_t:.1f}% (GBn2)",
         transform=axA.transAxes, ha="left", va="top", fontsize=8.2, fontfamily="Arial", color="#1A1A1A",

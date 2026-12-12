@@ -3,13 +3,15 @@
 
 from __future__ import annotations
 
+import os
+
 import json
 from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 
-D = Path("${VGIC_CLUSTER_ROOT}/analysis/g406r_relaxation_1000")
+D = Path(os.path.expandvars("${VGIC_CLUSTER_ROOT}/analysis/g406r_relaxation_1000"))
 
 rows = []
 for mode in ("colabfold_amber", "sc_free_gb"):

@@ -1,3 +1,5 @@
+> **Update (Draft 4 / 2026-12 release):** Production A3M alignments (`msas/`) and all 18 Amber-relaxed `r10` cohorts (9,000 models + 1,000 `sc_free_gb` CaV1.2 G406R models) are now publicly available on Hugging Face (`adrishgz/vgic-mutant-structural-ensembles`). All parametric LMM analyses were removed from the final manuscript in favor of whole-seed cluster bootstrap and empirical Q–Q / quantile-shift diagnostics (`Supplementary Fig. S10`, `Supplementary Table S7`).
+
 # Known issues
 
 - RESOLVED 2026-11-22. The November 2026 50%-masked distance generators had

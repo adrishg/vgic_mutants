@@ -1,3 +1,5 @@
+# ARCHIVED LEGACY MODULE: Parametric LMMs were removed from the final manuscript in favor
+# of nonparametric whole-seed cluster bootstrapping and Q-Q / quantile-shift analysis.
 #!/usr/bin/env python3
 """The statistics step: each condition against the control, for every measure and recycle.
 
