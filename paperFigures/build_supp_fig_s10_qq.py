@@ -12,6 +12,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.colors import to_rgb
 from matplotlib.gridspec import GridSpec
 from matplotlib.lines import Line2D
 import numpy as np
@@ -19,11 +20,72 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
-from shared.lmm_panel import apply_pub_style, canonical_channel_palettes, _darken, _is_light
+from shared import data_access
+from shared.plotting import CAV12_PALETTE, KV21_PALETTE, NAV15_PALETTE
 
-RELAXED = Path(os.environ.get("VGIC_RELAXED_DATA_ROOT", os.environ.get("VGIC_DATA_ROOT", str(REPO))))
+_RLX_ENV = os.environ.get("VGIC_RELAXED_DATA_ROOT")
+RELAXED = Path(_RLX_ENV).expanduser() if _RLX_ENV else None
 OUT_DIR = Path(os.environ.get("VGIC_SUPP_OUT_DIR", str(REPO / "docs" / "figures" / "supplementary")))
 OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _resolve_relaxed(rel_path: str) -> Path:
+    """Resolve a relaxed r10 table via VGIC_RELAXED_DATA_ROOT or shared.data_access."""
+    if RELAXED is not None:
+        cand = RELAXED / rel_path
+        if cand.is_file():
+            return cand
+    return data_access.resolve(rel_path)
+
+
+def apply_pub_style() -> None:
+    plt.rcParams.update({
+        "font.family": "Arial",
+        "font.sans-serif": ["Arial"],
+        "svg.fonttype": "none",
+        "pdf.fonttype": 42,
+        "axes.edgecolor": "#333333",
+        "axes.linewidth": 0.95,
+    })
+
+
+def canonical_channel_palettes() -> dict[str, dict[str, str]]:
+    return {
+        "kv21": {
+            "WT_vanilla": KV21_PALETTE["WT_VAN"],
+            "WT_masked": KV21_PALETTE["WT_HM"],
+            "L403A_vanilla": KV21_PALETTE["L403A_VAN"],
+            "L403A_masked": KV21_PALETTE["L403A_HM"],
+            "F412L_vanilla": KV21_PALETTE["F412L_VAN"],
+            "F412L_masked": KV21_PALETTE["F412L_HM"],
+        },
+        "nav15": {
+            "WT_vanilla": NAV15_PALETTE["WT_VAN"],
+            "WT_std_mask": NAV15_PALETTE["WT_HM"],
+            "WT_res_mask": NAV15_PALETTE["WT_MASKED_V2"],
+            "QQQ_vanilla": NAV15_PALETTE["QQQ_VAN"],
+            "QQQ_std_mask": NAV15_PALETTE["QQQ_MASKED"],
+            "QQQ_res_mask": NAV15_PALETTE["QQQ_MASKED_V2"],
+        },
+        "cav12": {
+            "WT_vanilla": CAV12_PALETTE["WT_VAN"],
+            "WT_masked": CAV12_PALETTE["WT_HM"],
+            "G402S_vanilla": CAV12_PALETTE["G402S_VAN"],
+            "G402S_masked": CAV12_PALETTE["G402S_HM"],
+            "G406R_vanilla": CAV12_PALETTE["G406R_VAN"],
+            "G406R_masked": CAV12_PALETTE["G406R_HM"],
+        },
+    }
+
+
+def _is_light(hex_color: str) -> bool:
+    r, g, b = to_rgb(hex_color)
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 0.72
+
+
+def _darken(hex_color: str, factor: float = 0.72) -> tuple[float, float, float]:
+    r, g, b = to_rgb(hex_color)
+    return (r * factor, g * factor, b * factor)
 
 SEED_RE = re.compile(r"seed_(\d+)")
 Q_DENSE = np.linspace(0.05, 0.95, 37)              # smooth empirical Q-Q curve (5th..95th pct)
@@ -60,27 +122,27 @@ def boot_quantile_diff_ci(
 
 
 def load_kv21_relaxed():
-    kd = RELAXED / "kv21/dataDistances"
+    kd = "kv21/dataDistances"
     specs = [
-        ("WT_vanilla",    kd / "26-02-11_Kv2.1_wt_vanillaAF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv",
-                          kd / "26-02-11_Kv2.1_wt_vanilla_topology_verdicts.csv"),
-        ("WT_masked",     kd / "26-11-20_Kv2.1_wt_masked_common99_50pct_AF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv",
-                          kd / "26-11-20_Kv2.1_wt_masked_common99_50pct_topology_verdicts.csv"),
-        ("L403A_vanilla", kd / "26-02-11_Kv2.1_l403a_vanillaAF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv",
-                          kd / "26-02-11_Kv2.1_l403a_vanilla_topology_verdicts.csv"),
-        ("L403A_masked",  kd / "26-11-19_Kv2.1_l403a_masked_common99_50pct_AF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv",
-                          kd / "26-11-19_Kv2.1_l403a_masked_common99_50pct_topology_verdicts.csv"),
-        ("F412L_vanilla", kd / "26-02-11_Kv2.1_f412l_vanillaAF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv",
-                          kd / "26-02-11_Kv2.1_f412l_vanilla_topology_verdicts.csv"),
-        ("F412L_masked",  kd / "26-11-20_Kv2.1_f412l_masked_common99_50pct_AF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv",
-                          kd / "26-11-20_Kv2.1_f412l_masked_common99_50pct_topology_verdicts.csv"),
+        ("WT_vanilla",    f"{kd}/26-02-11_Kv2.1_wt_vanillaAF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv",
+                          f"{kd}/26-02-11_Kv2.1_wt_vanilla_topology_verdicts.csv"),
+        ("WT_masked",     f"{kd}/26-11-20_Kv2.1_wt_masked_common99_50pct_AF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv",
+                          f"{kd}/26-11-20_Kv2.1_wt_masked_common99_50pct_topology_verdicts.csv"),
+        ("L403A_vanilla", f"{kd}/26-02-11_Kv2.1_l403a_vanillaAF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv",
+                          f"{kd}/26-02-11_Kv2.1_l403a_vanilla_topology_verdicts.csv"),
+        ("L403A_masked",  f"{kd}/26-11-19_Kv2.1_l403a_masked_common99_50pct_AF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv",
+                          f"{kd}/26-11-19_Kv2.1_l403a_masked_common99_50pct_topology_verdicts.csv"),
+        ("F412L_vanilla", f"{kd}/26-02-11_Kv2.1_f412l_vanillaAF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv",
+                          f"{kd}/26-02-11_Kv2.1_f412l_vanilla_topology_verdicts.csv"),
+        ("F412L_masked",  f"{kd}/26-11-20_Kv2.1_f412l_masked_common99_50pct_AF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv",
+                          f"{kd}/26-11-20_Kv2.1_f412l_masked_common99_50pct_topology_verdicts.csv"),
     ]
     e423_cols = [f"CA_CA_{c}_GLU425_CA-{c}_ASN181_CA" for c in "ABCD"]
     out = {}
-    for key, dp, tp in specs:
-        df = pd.read_csv(dp, low_memory=False)
-        vt = pd.read_csv(tp, low_memory=False)
-        pcol = next(c for c in ("pdb_file", "pdb", "file", "filename", "model_file") if c in vt.columns)
+    for key, dp_rel, tp_rel in specs:
+        df = pd.read_csv(_resolve_relaxed(dp_rel), low_memory=False)
+        vt = pd.read_csv(_resolve_relaxed(tp_rel), low_memory=False)
+        pcol = next(c for c in ("pdb_file", "model_file", "pdb", "file", "filename") if c in vt.columns)
         ok_set = set(vt.loc[vt["topology_ok"].astype(bool), pcol].map(lambda x: Path(str(x)).name))
         df = df[df["pdb_file"].map(lambda x: Path(str(x)).name).isin(ok_set)].copy()
         vals = df[e423_cols].apply(pd.to_numeric, errors="coerce").max(axis=1).to_numpy(float)
@@ -91,18 +153,18 @@ def load_kv21_relaxed():
 
 
 def load_nav15_relaxed():
-    nd = RELAXED / "nav15/dataDistances"
+    nd = "nav15/dataDistances"
     specs = [
-        ("WT_vanilla",   "PHE", nd / "26-07-27_Nav15_wt_vanillaAF2_distances_extra_ifm.csv"),
-        ("WT_std_mask",  "PHE", nd / "26-11-10_Nav15_wt_masked_v1_50pct_AF2_distances_extra_ifm.csv"),
-        ("WT_res_mask",  "PHE", nd / "26-11-10_Nav15_wt_masked_v2_50pct_AF2_distances_extra_ifm.csv"),
-        ("QQQ_vanilla",  "GLN", nd / "26-07-27_Nav15_qqq_vanilla_AF2_distances_extra_ifm.csv"),
-        ("QQQ_std_mask", "GLN", nd / "26-11-10_Nav15_qqq_masked_v1_50pct_AF2_distances_extra_ifm.csv"),
-        ("QQQ_res_mask", "GLN", nd / "26-11-10_Nav15_qqq_masked_v2_50pct_AF2_distances_extra_ifm.csv"),
+        ("WT_vanilla",   "PHE", f"{nd}/26-07-27_Nav15_wt_vanillaAF2_distances_extra_ifm.csv"),
+        ("WT_std_mask",  "PHE", f"{nd}/26-11-10_Nav15_wt_masked_v1_50pct_AF2_distances_extra_ifm.csv"),
+        ("WT_res_mask",  "PHE", f"{nd}/26-11-10_Nav15_wt_masked_v2_50pct_AF2_distances_extra_ifm.csv"),
+        ("QQQ_vanilla",  "GLN", f"{nd}/26-07-27_Nav15_qqq_vanilla_AF2_distances_extra_ifm.csv"),
+        ("QQQ_std_mask", "GLN", f"{nd}/26-11-10_Nav15_qqq_masked_v1_50pct_AF2_distances_extra_ifm.csv"),
+        ("QQQ_res_mask", "GLN", f"{nd}/26-11-10_Nav15_qqq_masked_v2_50pct_AF2_distances_extra_ifm.csv"),
     ]
     out = {}
-    for key, motif, dp in specs:
-        df = pd.read_csv(dp, low_memory=False)
+    for key, motif, dp_rel in specs:
+        df = pd.read_csv(_resolve_relaxed(dp_rel), low_memory=False)
         col = f"CA_{motif}1170_CA-ASN1343_CA"
         vals = pd.to_numeric(df[col], errors="coerce").to_numpy(float)
         seeds = extract_seed(df)
@@ -112,18 +174,18 @@ def load_nav15_relaxed():
 
 
 def load_cav12_relaxed():
-    cd = RELAXED / "cav12/dataDistances"
+    cd = "cav12/dataDistances"
     specs = [
-        ("WT_vanilla",    "WT",    cd / "26-02-10_Cav12_wt_vanillaAF2_distances_all_ok_rmsd_3A.csv"),
-        ("WT_masked",     "WT",    cd / "26-11-10_Cav12_wt_masked_v3_50pct_AF2_distances_all_ok_rmsd_3A.csv"),
-        ("G402S_vanilla", "G402S", cd / "26-02-10_Cav12_g402s_vanillaAF2_distances_all_ok_rmsd_3A.csv"),
-        ("G402S_masked",  "G402S", cd / "26-11-10_Cav12_g402s_masked_v3_50pct_AF2_distances_all_ok_rmsd_3A.csv"),
-        ("G406R_vanilla", "G406R", cd / "26-07-25_Cav1.2_g406r_vanillaAF2_distances_all_ok_rmsd_3A.csv"),
-        ("G406R_masked",  "G406R", cd / "26-11-10_Cav12_g406r_masked_v3_50pct_AF2_distances_all_ok_rmsd_3A.csv"),
+        ("WT_vanilla",    "WT",    f"{cd}/26-02-10_Cav12_wt_vanillaAF2_distances_all_ok_rmsd_3A.csv"),
+        ("WT_masked",     "WT",    f"{cd}/26-11-10_Cav12_wt_masked_v3_50pct_AF2_distances_all_ok_rmsd_3A.csv"),
+        ("G402S_vanilla", "G402S", f"{cd}/26-02-10_Cav12_g402s_vanillaAF2_distances_all_ok_rmsd_3A.csv"),
+        ("G402S_masked",  "G402S", f"{cd}/26-11-10_Cav12_g402s_masked_v3_50pct_AF2_distances_all_ok_rmsd_3A.csv"),
+        ("G406R_vanilla", "G406R", f"{cd}/26-07-25_Cav1.2_g406r_vanillaAF2_distances_all_ok_rmsd_3A.csv"),
+        ("G406R_masked",  "G406R", f"{cd}/26-11-10_Cav12_g406r_masked_v3_50pct_AF2_distances_all_ok_rmsd_3A.csv"),
     ]
     out = {}
-    for key, bg, dp in specs:
-        df = pd.read_csv(dp, low_memory=False)
+    for key, bg, dp_rel in specs:
+        df = pd.read_csv(_resolve_relaxed(dp_rel), low_memory=False)
         r402 = "SER402" if (bg == "G402S" and f"CA_SER402_CA-VAL1520_CA" in df.columns) else "GLY402"
         r406 = "ARG406" if (bg == "G406R" and f"CA_ARG406_CA-THR1531_CA" in df.columns) else "GLY406"
         seeds = extract_seed(df)

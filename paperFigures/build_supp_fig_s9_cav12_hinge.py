@@ -3,8 +3,11 @@
 
 Computes r10 seed-balanced mean C-alpha shifts (with 10,000-replicate unpaired
 whole-seed cluster-bootstrap 95% CIs) across DI-S6 position 402 to DIV-S6
-residues F1519-R1532 relative to WT vanilla, per-network centroids (M1-M5),
-and landmark controls (406-T1531, intracellular gate, EEEE selectivity filter).
+residues F1519-R1532 relative to WT vanilla, and per-network centroids (M1-M5).
+
+Uses ``shared.data_access`` (default ``VGIC_PROTOCOL_SET=relaxed_50pct`` for
+ColabFold Amber-relaxed r10 endpoints; set ``VGIC_PROTOCOL_SET=unrelaxed`` to
+reproduce the unrelaxed r10 Supplementary Figure S9 caption values).
 """
 from __future__ import annotations
 
@@ -61,16 +64,21 @@ def _boot_diff_mean(vals_b: np.ndarray, seeds_b: np.ndarray, vals_a: np.ndarray,
     return est, float(lo), float(hi)
 
 
-def main() -> None:
-    wt_v = pd.read_csv(data_access.resolve("cav12/dataDistances/26-07-23_Cav12_wt_vanilla_AF2_distances_all_ok_rmsd_3A.csv"))
-    g402_v = pd.read_csv(data_access.resolve("cav12/dataDistances/26-07-23_Cav12_g402s_vanilla_AF2_distances_all_ok_rmsd_3A.csv"))
-    g402_m = pd.read_csv(data_access.resolve("cav12/dataDistances/26-11-11_Cav12_g402s_masked_v3_50pct_AF2_distances_all_ok_rmsd_3A.csv"))
+def _filter_r10(df: pd.DataFrame) -> pd.DataFrame:
+    rec = df["pdb_file"].str.extract(r"\.r(\d+)\.pdb$")[0].astype(float)
+    if (rec == 10).any():
+        return df.loc[rec == 10].copy()
+    return df.copy()
 
-    for df in (wt_v, g402_v, g402_m):
-        df["recycle"] = df["pdb_file"].str.extract(r"\.r(\d+)\.pdb$")[0].astype(float)
-    wt_r10 = wt_v[wt_v["recycle"] == 10].copy()
-    gv_r10 = g402_v[g402_v["recycle"] == 10].copy()
-    gm_r10 = g402_m[g402_m["recycle"] == 10].copy()
+
+def main() -> None:
+    wt_v = pd.read_csv(data_access.resolve("cav12/dataDistances/26-02-10_Cav12_wt_vanillaAF2_distances_all_ok_rmsd_3A.csv"))
+    g402_v = pd.read_csv(data_access.resolve("cav12/dataDistances/26-02-10_Cav12_g402s_vanillaAF2_distances_all_ok_rmsd_3A.csv"))
+    g402_m = pd.read_csv(data_access.resolve("cav12/dataDistances/26-11-10_Cav12_g402s_masked_v3_50pct_AF2_distances_all_ok_rmsd_3A.csv"))
+
+    wt_r10 = _filter_r10(wt_v)
+    gv_r10 = _filter_r10(g402_v)
+    gm_r10 = _filter_r10(g402_m)
 
     xs = np.arange(len(PARTNERS))
     est_v, lo_v, hi_v = [], [], []

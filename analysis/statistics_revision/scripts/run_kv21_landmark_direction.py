@@ -29,8 +29,10 @@ All four cohorts are read from the publication filter
 four-step topology verdicts (``*_topology_verdicts.csv``, ``topology_ok == True``)
 by default so that vanilla and masked, WT and mutant, pass through the exact same
 convergence, structural-integrity, pore-VSD interface, and topology QC reported in
-Figure 4D and Draft 3. Pass ``--no-topology-filter`` to reproduce the historical
-pre-topology ablation.
+Figure 4D. Set ``VGIC_PROTOCOL_SET=unrelaxed`` to reproduce the unrelaxed
+multi-recycle r0–r10 Figure 4D analysis (default ``relaxed_50pct`` runs on the
+Amber-relaxed r10 endpoints). Pass ``--no-topology-filter`` to reproduce the
+historical pre-topology ablation.
 """
 
 from __future__ import annotations
@@ -434,11 +436,21 @@ def main() -> None:
         if not arguments.no_topology_filter:
             import os
             cond_l = key[0].lower()
+            masked_topo_rel = {
+                "wt": "kv21/dataDistances/26-11-20_Kv2.1_wt_masked_common99_50pct_topology_verdicts.csv",
+                "l403a": "kv21/dataDistances/26-11-19_Kv2.1_l403a_masked_common99_50pct_topology_verdicts.csv",
+                "f412l": "kv21/dataDistances/26-11-20_Kv2.1_f412l_masked_common99_50pct_topology_verdicts.csv",
+            }
+            topo_rel = (
+                f"kv21/dataDistances/26-02-11_Kv2.1_{cond_l}_vanilla_topology_verdicts.csv"
+                if key[1] == "vanilla"
+                else masked_topo_rel[cond_l]
+            )
+            topo_path = None
             search_dirs = [path.parent]
             env_root = os.environ.get("VGIC_DATA_ROOT")
             if env_root:
                 search_dirs.append(Path(env_root) / "kv21" / "dataDistances")
-            topo_path = None
             for sdir in search_dirs:
                 if not sdir.is_dir():
                     continue
@@ -453,10 +465,16 @@ def main() -> None:
                         topo_path = hits[0]
                         break
             if topo_path is None:
-                raise FileNotFoundError(f"Missing Step-4 topology verdicts for {key} in {search_dirs}")
-            topo = pd.read_csv(topo_path, usecols=["pdb_file", "topology_ok"])
+                topo_path = data_access.resolve(topo_rel)
+            topo_full = pd.read_csv(topo_path, low_memory=False)
+            pcol = next(
+                (c for c in ("pdb_file", "model_file", "file", "filename", "pdb") if c in topo_full.columns),
+                None,
+            )
+            if pcol is None or "topology_ok" not in topo_full.columns:
+                raise KeyError(f"Expected filename column + 'topology_ok' in {topo_path}; got {list(topo_full.columns)}")
             ok_names = set(
-                topo.loc[topo["topology_ok"] == True, "pdb_file"].map(lambda x: Path(str(x)).name)
+                topo_full.loc[topo_full["topology_ok"].astype(bool), pcol].map(lambda x: Path(str(x)).name)
             )
             frame = frame.loc[
                 frame["pdb_file"].map(lambda x: Path(str(x)).name).isin(ok_names)

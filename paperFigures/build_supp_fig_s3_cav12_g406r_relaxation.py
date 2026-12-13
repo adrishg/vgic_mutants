@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Build upgraded, 100% pure-Arial Supplementary Figure S3 (SVG + 300-dpi PNG)
-in Figures_VGIC_mutants/SuppFigS3/ matching the repository Cav1.2 visual vibe.
+in docs/figures/supplementary/ (or $VGIC_SUPP_OUT_DIR) matching the repository Cav1.2 visual vibe.
 
 Panels:
   - A: R406-T1531 steric overlaps clear after relaxation (pre vs. post across all 4 arms).
@@ -249,38 +249,48 @@ def build_figure():
     # PANEL D (NEW): 3D ChimeraX structural close-up (Matched Amber vs GBn2 model!)
     # =========================================================================
     axD.set_facecolor("white")
-    imgD = np.asarray(Image.open(CHIMERA_PNG).convert("RGB"))
-    dh, dw = imgD.shape[:2]
-    axD.imshow(imgD, interpolation="antialiased")
-    axD.set_xlim(0, dw)
-    axD.set_ylim(dh, 0)
-    axD.axis("off")
-    # Clean thin neutral border around 3D close-up
-    axD.add_patch(Rectangle((2, 2), dw - 4, dh - 4, fill=False, edgecolor="#B8C2CC", linewidth=1.2, zorder=5))
-    axD.set_title("Matched G406R model: Amber vs. GBn2 (model_2, seed 56)", fontsize=11.4,
-                  fontweight="bold", fontfamily="Arial", pad=8, color="#1A1A1A")
+    if CHIMERA_PNG.is_file():
+        imgD = np.asarray(Image.open(CHIMERA_PNG).convert("RGB"))
+        dh, dw = imgD.shape[:2]
+        axD.imshow(imgD, interpolation="antialiased")
+        axD.set_xlim(0, dw)
+        axD.set_ylim(dh, 0)
+        axD.axis("off")
+        # Clean thin neutral border around 3D close-up
+        axD.add_patch(Rectangle((2, 2), dw - 4, dh - 4, fill=False, edgecolor="#B8C2CC", linewidth=1.2, zorder=5))
+        axD.set_title("Matched G406R model: Amber vs. GBn2 (model_2, seed 56)", fontsize=11.4,
+                      fontweight="bold", fontfamily="Arial", pad=8, color="#1A1A1A")
 
-    # Crisp vector Arial distance labels matching consistent clean pill style
-    axD.text(dw * 0.575, dh * 0.435, "2.74 Å", ha="left", va="center",
-             fontsize=10.0, fontweight="bold", fontfamily="Arial", color=C_MSK,
-             bbox=dict(boxstyle="round,pad=0.16", facecolor="white", edgecolor="#D0D5DA", linewidth=0.8, alpha=0.94), zorder=6)
-    axD.text(dw * 0.24, dh * 0.56, "2.81 Å", ha="left", va="center",
-             fontsize=10.0, fontweight="bold", fontfamily="Arial", color=C_SLATE_DK,
-             bbox=dict(boxstyle="round,pad=0.16", facecolor="white", edgecolor="#D0D5DA", linewidth=0.8, alpha=0.94), zorder=6)
+        # Crisp vector Arial distance labels matching consistent clean pill style
+        axD.text(dw * 0.575, dh * 0.435, "2.74 Å", ha="left", va="center",
+                 fontsize=10.0, fontweight="bold", fontfamily="Arial", color=C_MSK,
+                 bbox=dict(boxstyle="round,pad=0.16", facecolor="white", edgecolor="#D0D5DA", linewidth=0.8, alpha=0.94), zorder=6)
+        axD.text(dw * 0.24, dh * 0.56, "2.81 Å", ha="left", va="center",
+                 fontsize=10.0, fontweight="bold", fontfamily="Arial", color=C_SLATE_DK,
+                 bbox=dict(boxstyle="round,pad=0.16", facecolor="white", edgecolor="#D0D5DA", linewidth=0.8, alpha=0.94), zorder=6)
 
-    # Clean bottom-left legend box inside Panel D
-    legD = [
-        Patch(facecolor=C_MSK, edgecolor="#164E63", linewidth=0.8,
-              label="Amber: R406–D1528 = 2.74 Å (T1531 = 2.93 Å)"),
-        Patch(facecolor=C_SLATE_DK, edgecolor="#2F3740", linewidth=0.8,
-              label="GBn2: R406–D1533 = 2.81 Å (T1531 = 3.25 Å)"),
-    ]
-    axD.legend(
-        handles=legD, loc="lower left", bbox_to_anchor=(0.015, 0.015),
-        frameon=True, facecolor="white", edgecolor="#D0D5DA", fontsize=8.3,
-        borderpad=0.32, labelspacing=0.26,
-        title="Same masked r10 model (local Cα RMSD 0.23–0.27 Å)", title_fontsize=8.1,
-    )
+        # Clean bottom-left legend box inside Panel D
+        legD = [
+            Patch(facecolor=C_MSK, edgecolor="#164E63", linewidth=0.8,
+                  label="Amber: R406–D1528 = 2.74 Å (T1531 = 2.93 Å)"),
+            Patch(facecolor=C_SLATE_DK, edgecolor="#2F3740", linewidth=0.8,
+                  label="GBn2: R406–D1533 = 2.81 Å (T1531 = 3.25 Å)"),
+        ]
+        axD.legend(
+            handles=legD, loc="lower left", bbox_to_anchor=(0.015, 0.015),
+            frameon=True, facecolor="white", edgecolor="#D0D5DA", fontsize=8.3,
+            borderpad=0.32, labelspacing=0.26,
+            title="Same masked r10 model (local Cα RMSD 0.23–0.27 Å)", title_fontsize=8.1,
+        )
+    else:
+        axD.axis("off")
+        axD.add_patch(Rectangle((0.02, 0.02), 0.96, 0.96, transform=axD.transAxes,
+                                fill=False, edgecolor="#B8C2CC", linestyle="--", linewidth=1.2))
+        axD.set_title("Matched G406R model: Amber vs. GBn2 (model_2, seed 56)", fontsize=11.4,
+                      fontweight="bold", fontfamily="Arial", pad=8, color="#1A1A1A")
+        axD.text(0.5, 0.5,
+                 "Optional 3D ChimeraX render not found.\nSet VGIC_FIGS3D_PNG to embed Panel D.",
+                 transform=axD.transAxes, ha="center", va="center", fontsize=9.5, color="#555555")
 
     out_svg = OUT_DIR / "Supplementary_Figure_S3.svg"
     out_png = OUT_DIR / "Supplementary_Figure_S3.png"

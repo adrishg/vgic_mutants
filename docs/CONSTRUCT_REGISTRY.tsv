@@ -1,4 +1,4 @@
 channel	gene	uniprot_accession	organism	construct_length	numbering_offset	primary_variants	hf_a3m_status
 Kv2.1	KCNB1 (rat Kcnb1)	P15387	Rattus norvegicus	600 (homotetramer)	+2 relative to 8SD3/8SDA (e.g., model L405A = paper L403A; model F414L = paper F412L = human KCNB1 p.Phe416Leu)	WT, L403A, F412L	Distributed under msas/ on Hugging Face
 NaV1.5	SCN5A (rat Scn5a)	P15389	Rattus norvegicus (NaV1.5C single-chain construct)	1572	Construct I1169-F1170-M1171 = canonical human SCN5A I1485-F1486-M1487; M1182 = M1498; N1343 = N1659; N1449 = N1765; F1539 = F1855	WT, IFM->QQQ	Distributed under msas/ on Hugging Face
-CaV1.2	CACNA1C	Q13936	Homo sapiens (alpha1C exon 8; auxiliary subunits omitted)	1685	Canonical human Q13936 numbering (1:1 match with 8WE6/8HLP/8FD7)	WT, G402S, G406R	Distributed under msas/ on Hugging Face
+CaV1.2	CACNA1C	Q13936	Homo sapiens (alpha1C exon 8; auxiliary subunits omitted)	1685	Canonical human Q13936 numbering (1:1 match with 8WE6/8HLP; 8FD7 chain K offset -20 for residues >=952 and -48 for residues >=1325)	WT, G402S, G406R	Distributed under msas/ on Hugging Face

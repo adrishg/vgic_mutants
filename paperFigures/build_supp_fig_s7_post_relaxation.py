@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""Build Supplementary Figure S7: Cross-channel post-relaxation validation across all 18 cohorts (9,000 r10 models)."""
+"""Build Supplementary Figure S7: Cross-channel post-relaxation validation across all 18 cohorts (9,000 r10 models).
+
+Prerequisites:
+  - Set ``VGIC_UNRELAXED_DATA_ROOT`` and ``VGIC_RELAXED_DATA_ROOT`` (or ``VGIC_DATA_ROOT``).
+  - Run ``python3 analysis/post_relaxation/run_post_relaxation_audit.py`` first (or set
+    ``VGIC_POST_RELAX_AUDIT_DIR``) to generate ``v20_molprobity_18cohorts_pre_vs_post.csv``
+    and ``v20_nav15_relaxed_summary.csv``.
+  - ``cav12/dataExtra/g406r_relaxation/g406r_relaxation_master.csv`` is resolved via
+    ``VGIC_RELAXED_DATA_ROOT``, local working tree, or ``shared.data_access``.
+"""
 from __future__ import annotations
 
 import os
@@ -120,6 +129,30 @@ def load_kv_r10(root: Path, bg: str, masked: bool) -> pd.DataFrame:
     return df
 
 
+def _resolve_g406r_relax_master() -> Path:
+    rel = "cav12/dataExtra/g406r_relaxation/g406r_relaxation_master.csv"
+    for cand in (RLX / rel, REPO_ROOT / rel):
+        if cand.is_file():
+            return cand
+    try:
+        return data_access.resolve(rel)
+    except Exception as exc:
+        raise FileNotFoundError(
+            f"Missing {rel}. Run scripts/relaxation/analyze_g406r_relaxation_compare.py "
+            "or point VGIC_RELAXED_DATA_ROOT to a data root containing it."
+        ) from exc
+
+
+def _require_v20(filename: str) -> Path:
+    p = V20 / filename
+    if not p.is_file():
+        raise FileNotFoundError(
+            f"Missing {p}. Run `python3 analysis/post_relaxation/run_post_relaxation_audit.py` "
+            "first (or set VGIC_POST_RELAX_AUDIT_DIR)."
+        )
+    return p
+
+
 def main() -> None:
     CH_DARK = {
         "Cav1.2": CAV12_PALETTE["WT_HM"],
@@ -132,7 +165,7 @@ def main() -> None:
 
     # ================= PANEL A: ALL 18 COHORTS MOLPROBITY CLASHSCORE =================
     ax = axes[0, 0]
-    mp18 = pd.read_csv(V20 / "v20_molprobity_18cohorts_pre_vs_post.csv")
+    mp18 = pd.read_csv(_require_v20("v20_molprobity_18cohorts_pre_vs_post.csv"))
     labels = [
         f"{r.channel} {r.cohort.replace('_masked_v3',' msk').replace('_masked_c99',' msk').replace('_masked_v1',' std').replace('_masked_v2',' res').replace('_vanilla',' van')}"
         for r in mp18.itertuples()
@@ -257,11 +290,11 @@ def main() -> None:
 
     # ================= PANEL D: CROSS-CHANNEL POST-RELAXATION PRESERVATION =================
     ax = axes[1, 1]
-    g406_master = pd.read_csv(REPO_ROOT / "cav12" / "dataExtra" / "g406r_relaxation" / "g406r_relaxation_master.csv")
+    g406_master = pd.read_csv(_resolve_g406r_relax_master())
     g406_amber = g406_master[g406_master["relax_mode"].eq("colabfold_amber")]
     g406_van = g406_amber[g406_amber["protocol"].eq("vanilla")]
     g406_msk = g406_amber[g406_amber["protocol"].eq("masked_v3_50pct")]
-    nav_rlx = pd.read_csv(V20 / "v20_nav15_relaxed_summary.csv").set_index("cohort")
+    nav_rlx = pd.read_csv(_require_v20("v20_nav15_relaxed_summary.csv")).set_index("cohort")
 
     cats = [
         "Nav1.5\nWT van\n(IFM <15 Å)",

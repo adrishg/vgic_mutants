@@ -50,12 +50,17 @@ RES_DIV = 1455   # I1771
 
 COHORT_ORDER = [
     ("wt_vanilla", "WT | vanilla", "#B995CA"),
-    ("wt_masked_v1_50pct", "WT | 50% mask v1", "#7F4D96"),
-    ("wt_masked_v2_50pct", "WT | 50% mask v2", "#4E2B62"),
+    ("wt_masked", "WT | 50% mask v1", "#7F4D96"),
+    ("wt_masked_v2", "WT | 50% mask v2", "#4E2B62"),
     ("qqq_vanilla", "QQQ | vanilla", "#B995CA"),
-    ("qqq_masked_v1_50pct", "QQQ | 50% mask v1", "#7F4D96"),
-    ("qqq_masked_v2_50pct", "QQQ | 50% mask v2", "#4E2B62"),
+    ("qqq_masked", "QQQ | 50% mask v1", "#7F4D96"),
+    ("qqq_masked_v2", "QQQ | 50% mask v2", "#4E2B62"),
 ]
+
+
+def _select_cohort(df: pd.DataFrame, col: str, cid: str) -> pd.DataFrame:
+    """Exact case-insensitive match on cohort identifier (avoids 'wt_masked' matching 'wt_masked_v2')."""
+    return df[df[col].astype(str).str.strip().str.lower() == cid.lower()]
 
 
 def load_nav15_fig6_table() -> pd.DataFrame:
@@ -93,7 +98,7 @@ def build_figure(df: pd.DataFrame) -> None:
     # Panel B: 2x3 IFM-CTD basin scatter
     for idx, (cid, title, color) in enumerate(COHORT_ORDER):
         ax = fig.add_subplot(gs[idx // 3, idx % 3])
-        sub = df[df[col].str.contains(cid, case=False, na=False)]
+        sub = _select_cohort(df, col, cid)
         ax.scatter(sub["d_ifm_n1659"], sub["d_m1498_f1855"], s=14, alpha=0.55, color=color, edgecolors="none")
         ax.axvline(18.95, color="#94A3B8", ls="--", lw=0.9)
         ax.axhline(14.90, color="#94A3B8", ls="--", lw=0.9)
@@ -112,9 +117,9 @@ def build_figure(df: pd.DataFrame) -> None:
     for j, bg in enumerate(("wt", "qqq")):
         ax = fig.add_subplot(gs[2, j])
         for cid, title, color in COHORT_ORDER:
-            if not cid.startswith(bg):
+            if not cid.startswith(f"{bg}_"):
                 continue
-            sub = df[df[col].str.contains(cid, case=False, na=False)]
+            sub = _select_cohort(df, col, cid)
             ax.scatter(sub["d_di_diii"], sub["d_dii_div"], s=12, alpha=0.42, color=color, label=title, edgecolors="none")
         ax.plot([12.5, 17.5], [12.5, 17.5], color="#94A3B8", ls="--", lw=0.9)
         ax.set_xlim(12.5, 17.5); ax.set_ylim(13.0, 21.2)
@@ -127,7 +132,7 @@ def build_figure(df: pd.DataFrame) -> None:
 
     # Panel D: IFM separation vs gate spans
     axD = fig.add_subplot(gs[2, 2])
-    wt_v = df[df[col].str.contains("wt_vanilla", case=False, na=False)]
+    wt_v = _select_cohort(df, col, "wt_vanilla")
     axD.scatter(wt_v["d_ifm_n1659"], wt_v["d_di_diii"], s=12, alpha=0.45, color="#9B1B30", label="DI–DIII (WT van)")
     axD.scatter(wt_v["d_ifm_n1659"], wt_v["d_dii_div"], s=12, alpha=0.45, color="#C48A12", label="DII–DIV (WT van)")
     axD.axvline(18.95, color="#94A3B8", ls="--", lw=0.9)
@@ -149,7 +154,7 @@ def main() -> None:
     two_basin = int((df["ifm_bound_2d"] | df["ctd_held_2d"]).sum())
     print(f"Total models: {len(df)} | Strict 2-basin partition: {two_basin}/{len(df)}")
     for cid, label, _ in COHORT_ORDER:
-        sub = df[df[col].str.contains(cid, case=False, na=False)]
+        sub = _select_cohort(df, col, cid)
         r_gate = spearmanr(sub["d_di_diii"], sub["d_dii_div"]).statistic
         r_di = spearmanr(sub["d_ifm_n1659"], sub["d_di_diii"]).statistic
         r_dii = spearmanr(sub["d_ifm_n1659"], sub["d_dii_div"]).statistic
