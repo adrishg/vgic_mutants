@@ -17,7 +17,7 @@ Paths are relative to the folder.
 ## 1. Requirements
 
 - Python 3.11 or later, with numpy, scipy, pandas, statsmodels, gemmi and biopython
-  (`requirements.txt`). On the lab machine use `~/anaconda3/bin/python3`.
+  (`requirements.txt`).
 - About 0.9 GB of disk and 2.5 GB of memory for a Kv2.1-sized dataset (four archives).
 
 ---
@@ -91,15 +91,15 @@ Paths are relative to the config file. Residue numbers are UniProt numbers; rang
 ## 4. Run
 
 ```bash
-PYTHON=~/anaconda3/bin/python3 ./run_all.sh datasets/<dataset>/<dataset>.toml
+PYTHON=python3 ./run_all.sh datasets/<dataset>/<dataset>.toml
 ```
 
 This runs step 1, the screen (only if the config has `[screen]`), step 2 and the statistics, in order.
 Each can also be run alone:
 
 ```bash
-~/anaconda3/bin/python3 -B pipeline/build_dv.py  --config datasets/<dataset>/<dataset>.toml
-~/anaconda3/bin/python3 -B pipeline/screen.py    --config datasets/<dataset>/<dataset>.toml
-~/anaconda3/bin/python3 -B pipeline/region_dv.py --config datasets/<dataset>/<dataset>.toml
-~/anaconda3/bin/python3 -B pipeline/stats.py     --config datasets/<dataset>/<dataset>.toml
+python3 -B pipeline/build_dv.py  --config datasets/<dataset>/<dataset>.toml
+python3 -B pipeline/screen.py    --config datasets/<dataset>/<dataset>.toml
+python3 -B pipeline/region_dv.py --config datasets/<dataset>/<dataset>.toml
+python3 -B pipeline/stats.py     --config datasets/<dataset>/<dataset>.toml
 ```

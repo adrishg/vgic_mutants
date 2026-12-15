@@ -78,7 +78,7 @@ VANILLA_COHORTS = {
              "_all_ok_rmsd_3A_structural_interface_qc.csv",
 }
 # The masked cohort is read from the registry, never named here, so this script
-# cannot drift onto a withdrawn ensemble.
+# always stays pinned to the active cohort registry.
 COHORTS = {}
 for _condition, _vanilla in VANILLA_COHORTS.items():
     COHORTS[(_condition, "vanilla")] = _vanilla

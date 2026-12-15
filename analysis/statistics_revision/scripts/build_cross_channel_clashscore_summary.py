@@ -141,7 +141,7 @@ def main() -> None:
     table = build_table()
     table.to_csv(table_dir / "cross_channel_clashscore_summary.csv", index=False)
     plot(table, figure_dir)
-    write_report(table, ROOT / "docs/results/CROSS_CHANNEL_STERIC_QC.md")
+    write_report(table, table_dir / "cross_channel_clashscore_summary.md")
 
 
 if __name__ == "__main__":
