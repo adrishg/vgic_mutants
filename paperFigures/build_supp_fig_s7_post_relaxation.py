@@ -319,9 +319,9 @@ def main() -> None:
     nav_rlx = pd.read_csv(_require_v20("v20_nav15_relaxed_summary.csv")).set_index("cohort")
 
     cats = [
-        "Nav1.5\nWT van\n(IFM <15 Å)",
-        "Nav1.5\nWT std\n(IFM <15 Å)",
-        "Nav1.5\nWT res\n(IFM <15 Å)",
+        "Nav1.5\nWT van\n(mean IFM\n<15 Å)",
+        "Nav1.5\nWT std\n(mean IFM\n<15 Å)",
+        "Nav1.5\nWT res\n(mean IFM\n<15 Å)",
         "Cav1.2\nG406R van\n(R406 ≥2 Å)",
         "Cav1.2\nG406R msk\n(R406 ≥2 Å)",
         "Kv2.1\nF412L msk\n(≥14.17 Å)",

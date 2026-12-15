@@ -188,8 +188,8 @@ def build_figure():
         p_cf = 100.0 * (v_cf < 3.5).mean()
         p_gb = 100.0 * (v_gb < 3.5).mean()
         top_y = max(float(v_cf.max()), float(v_gb.max()))
-        axB.text(xi, top_y + 0.35, f"<3.5 Å:\n{p_cf:.0f}% | {p_gb:.0f}%",
-                 ha="center", va="bottom", fontsize=8.1, fontweight="bold", fontfamily="Arial", color="#222222")
+        axB.text(xi, top_y + 0.35, f"<3.5 Å:\n{p_cf:.1f}% | {p_gb:.1f}%",
+                 ha="center", va="bottom", fontsize=7.9, fontweight="bold", fontfamily="Arial", color="#222222")
 
     axB.set_ylim(2.0, 14.0)
     axB.set_xlim(-0.55, 3.55)

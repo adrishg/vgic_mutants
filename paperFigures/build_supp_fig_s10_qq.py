@@ -305,7 +305,15 @@ def main():
     axA1.set_xlabel("Vanilla max E423–N179 Cα quantile (Å)", fontsize=9.8)
     axA1.set_ylabel("50%-masked quantile (Å)", fontsize=9.8)
     axA1.set_title("Empirical Q–Q: Masked vs. Vanilla", fontsize=10.6, fontweight="bold", pad=6)
-    axA1.legend(loc="lower right", frameon=True, facecolor="white", edgecolor="#DCDCDC", fontsize=8.2)
+    legA1 = [
+        Line2D([0], [0], color="#666666", ls="--", lw=1.1, label="Identity (y = x)"),
+    ] + [
+        Line2D([0], [0], color=col, lw=2.2, marker=mk, markersize=5.8,
+               markerfacecolor=col, markeredgecolor="white", markeredgewidth=0.75,
+               label=f"{lbl} (masked vs. vanilla)")
+        for lbl, _, _, col, mk in kv_pairs
+    ]
+    axA1.legend(handles=legA1, loc="lower right", frameon=True, facecolor="white", edgecolor="#DCDCDC", fontsize=8.2)
 
     axA2.set_xticks(q_ticks_x); axA2.set_xticklabels(q_tick_lbls)
     axA2.set_xlabel("Quantile (r10 Step-4 topology-filtered)", fontsize=9.8)
