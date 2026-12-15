@@ -71,10 +71,25 @@ def _filter_r10(df: pd.DataFrame) -> pd.DataFrame:
     return df.copy()
 
 
+def _merge_extra_if_needed(df: pd.DataFrame, extra_rel: str, required_col: str) -> pd.DataFrame:
+    if required_col in df.columns:
+        return df
+    extra_df = pd.read_csv(data_access.resolve(extra_rel))
+    new_cols = [c for c in extra_df.columns if c not in df.columns]
+    if not new_cols:
+        return df
+    return df.merge(extra_df[["pdb_file"] + new_cols], on="pdb_file", how="left")
+
+
 def main() -> None:
     wt_v = pd.read_csv(data_access.resolve("cav12/dataDistances/26-02-10_Cav12_wt_vanillaAF2_distances_all_ok_rmsd_3A.csv"))
     g402_v = pd.read_csv(data_access.resolve("cav12/dataDistances/26-02-10_Cav12_g402s_vanillaAF2_distances_all_ok_rmsd_3A.csv"))
     g402_m = pd.read_csv(data_access.resolve("cav12/dataDistances/26-11-10_Cav12_g402s_masked_v3_50pct_AF2_distances_all_ok_rmsd_3A.csv"))
+    g402_m = _merge_extra_if_needed(
+        g402_m,
+        "cav12/dataDistances/26-11-10_Cav12_g402s_masked_v3_50pct_AF2_distances_extra_all_ok_rmsd_3A.csv",
+        "CA_SER402_CA-PHE1519_CA",
+    )
 
     wt_r10 = _filter_r10(wt_v)
     gv_r10 = _filter_r10(g402_v)

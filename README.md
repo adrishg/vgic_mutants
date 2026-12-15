@@ -2,7 +2,7 @@
 
 Analysis, quality-control, relaxation, nonparametric statistics, and figure-panel repository for the manuscript *"Targeted multiple sequence alignment masking reshapes structural sampling in mutant voltage-gated ion channels."*
 
-- **Structural ensembles, MSAs, and derived tables (Hugging Face):** [`adrishgz/vgic-mutant-structural-ensembles`](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles) (20 relaxed PDB `.zip` archives, 18 gzipped vanilla and 50%-masked MSAs under `msas/`, and 193 derived tables)
+- **Structural ensembles, MSAs, and derived tables (Hugging Face):** [`adrishgz/vgic-mutant-structural-ensembles`](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles) (20 relaxed PDB `.zip` archives, 18 gzipped vanilla and 50%-masked MSAs under `msas/`, and 194 relaxed derived tables plus matched unrelaxed tables)
 - **MSA masking and ColabFold generation code:** [`adrishg/targetedMasking`](https://github.com/adrishg/targetedMasking)
 - **Manuscript figure, table, and notebook map:** [`docs/FIGURE_INDEX.md`](docs/FIGURE_INDEX.md)
 
@@ -89,8 +89,7 @@ pytest
 │   ├── build_cav12_fig7_cd_panels.py            # Fig. 7C–D (CaV1.2 G406R/G402S packing)
 │   ├── build_supp_fig_s1..s10_*.py              # Final Supplementary Figures S1–S10 & Table S7 builders
 │   ├── Supplementary_Figures_S1_to_S7.ipynb     # Executed gallery & runner for Figs. S1–S7
-│   ├── AllChannels_PostRelaxation_Validation.ipynb
-│   └── archive_superseded/                      # Historical early-draft notebooks (archived)
+│   └── AllChannels_PostRelaxation_Validation.ipynb
 ├── cav12/                                       # CaV1.2 notebooks & experimental PDBs
 ├── kv21/                                        # KV2.1 notebooks & experimental PDBs
 ├── nav15/                                       # NaV1.5 notebooks & experimental PDBs
@@ -131,4 +130,7 @@ All manuscript figures and plot labels use **experimental structure numbering**:
 - [`docs/workflows/RMSD_WORKFLOW.md`](docs/workflows/RMSD_WORKFLOW.md): Experimental-comparison RMSD pipeline.
 - [`docs/workflows/A3M_PROVENANCE.md`](docs/workflows/A3M_PROVENANCE.md): Provenance of the 50%-masked A3M alignments distributed under `msas/` on Hugging Face.
 - [`docs/workflows/MOLPROBITY_ANALYSIS.md`](docs/workflows/MOLPROBITY_ANALYSIS.md): Local `phenix.clashscore` MolProbity audit workflow.
-- [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md): Documented methodological caveats and analysis boundaries.
+
+## Funding
+
+Supported by the National Institutes of Health (NIH) grant **R01HL174001** (Yarov-Yarovoy Laboratory, Department of Physiology and Membrane Biology, University of California, Davis).

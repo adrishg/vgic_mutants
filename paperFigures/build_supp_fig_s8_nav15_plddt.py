@@ -25,6 +25,7 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
+from shared import data_access
 from shared.plotting import NAV15_PALETTE
 
 OUT_DIR = Path(os.environ.get("VGIC_SUPP_OUT_DIR", str(REPO / "docs" / "figures" / "supplementary")))
@@ -96,6 +97,11 @@ def _load_plddt_profiles(plddt_csv: Path | None, pdb_dir: Path | None) -> pd.Dat
     if env_csv:
         candidates.append(Path(env_csv).expanduser())
     candidates.append(REPO / "analysis/msa_evolutionary_anatomy/data/per_residue_msa_plddt_rmsf_10pairs.csv.gz")
+    if not any(c.is_file() for c in candidates):
+        try:
+            candidates.append(data_access.resolve("data/extra/per_residue_msa_plddt_rmsf_10pairs.csv.gz"))
+        except Exception:
+            pass
 
     for cand in candidates:
         if cand.is_file():

@@ -99,3 +99,24 @@ def test_offline_mode_names_the_missing_file(tmp_path, monkeypatch):
 
     with pytest.raises(data_access.DataUnavailable, match="missing.csv"):
         data_access.resolve("kv21/dataDistances/missing.csv")
+
+
+def test_cache_is_namespaced_by_protocol_set(tmp_path, monkeypatch):
+    rel = "cav12/dataDistances/example.csv"
+    rlx_file = tmp_path / "cache" / "relaxed_50pct" / rel
+    unr_file = tmp_path / "cache" / "unrelaxed" / rel
+    rlx_file.parent.mkdir(parents=True)
+    unr_file.parent.mkdir(parents=True)
+    rlx_file.write_text("source\nrelaxed\n")
+    unr_file.write_text("source\nunrelaxed\n")
+
+    monkeypatch.setattr(data_access, "REPO_ROOT", tmp_path / "empty")
+    monkeypatch.setattr(data_access, "EXTRA_ROOTS", [])
+    monkeypatch.setattr(data_access, "CACHE_ROOT", tmp_path / "cache")
+    monkeypatch.setenv("VGIC_OFFLINE", "1")
+
+    monkeypatch.setenv("VGIC_PROTOCOL_SET", "relaxed_50pct")
+    assert data_access.resolve(rel) == rlx_file
+
+    monkeypatch.setenv("VGIC_PROTOCOL_SET", "unrelaxed")
+    assert data_access.resolve(rel) == unr_file

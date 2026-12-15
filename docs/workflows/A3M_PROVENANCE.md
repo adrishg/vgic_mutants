@@ -1,25 +1,10 @@
-> **Update (2026-12 release):** All 18 production vanilla and 50%-masked A3M alignments are now publicly distributed under `msas/` in the Hugging Face dataset [`adrishgz/vgic-mutant-structural-ensembles`](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles). Historical notes below reflect pre-release internal provenance checks.
-
 # A3M provenance
 
-The production A3M files are not distributed with this repository. The
-analysis release therefore records the mask definitions and their numbering
-conventions, while the prediction ensembles and derived tables are deposited
-in the companion data repository.
+All 18 production vanilla and 50%-masked `.a3m.gz` alignments (6 K<sub>V</sub>2.1, 6 Na<sub>V</sub>1.5, and 6 Ca<sub>V</sub>1.2 cohorts) are publicly distributed under `msas/` in the companion Hugging Face dataset [`adrishgz/vgic-mutant-structural-ensembles`](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles) together with `msas/MANIFEST.csv` (recording sequence counts, query lengths, masked-column totals, and raw/gzipped SHA-256 checksums).
 
-Programmatic comparison with the original alignments requires an A3M tree
-containing the relative paths in `mask_definitions.yaml`. With that tree, run:
+Mask definitions and numbering conventions are recorded in [`docs/MASK_REGISTRY.tsv`](../MASK_REGISTRY.tsv) and `scripts/ensemble_rmsf_analysis/authoritative_mask_definitions.yaml` in 1-based raw AlphaFold query/model numbering. To programmatically verify extracted masked column sets against the published A3M alignments:
 
 ```bash
 python -m scripts.ensemble_rmsf_analysis.extract_masks \
-  --a3m-root /path/to/production/vgic_mutants
+  --a3m-root /path/to/msas
 ```
-
-The RMSF analysis uses direct-mask annotations from
-`authoritative_mask_definitions.yaml` in 1-based raw AlphaFold query/model
-numbering. The mask registry is the reproducibility record used by the
-published analyses; it does not substitute for the original A3M files.
-
-The command exits with an error when the A3M files are absent. When the
-production tree is supplied, its output compares extracted position sets with
-the registered mask definitions.

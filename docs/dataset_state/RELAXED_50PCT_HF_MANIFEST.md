@@ -5,7 +5,7 @@ Published dataset repository: **[`adrishgz/vgic-mutant-structural-ensembles`](ht
 All 18 production cohorts (6 CaV1.2, 6 Kv2.1, 6 NaV1.5; **9,000 ColabFold Amber `r10` models**) plus the **1,000-model CaV1.2 G406R `sc_free_gb`** sensitivity cohort are published in two clean namespaces:
 
 1. **`coordinates_relaxed_50pct/`** — **20 per-cohort `.zip` archives** (500 PDBs each; 10,000 PDBs total, 5.32 GB) plus `MANIFEST.csv` with SHA-256 checksums.
-2. **`data/<Channel>/relaxed_50pct/` & `data/molprobity/relaxed_50pct/`** — **193 individual derived tables** (776.6 MB) resolved automatically by `shared.data_access.hf_fetch_candidates()` while retaining the unrelaxed `r0–r10` tables under `data/<Channel>/<bucket>/...` for multi-recycle convergence analyses.
+2. **`data/<Channel>/relaxed_50pct/` & `data/molprobity/relaxed_50pct/`** — **194 individual derived tables** (783.7 MB) resolved automatically by `shared.data_access.hf_fetch_candidates()` while retaining the unrelaxed `r0–r10` tables under `data/<Channel>/<bucket>/...` for multi-recycle convergence analyses.
 
 ## Summary of published relaxed files
 
@@ -18,6 +18,7 @@ All 18 production cohorts (6 CaV1.2, 6 Kv2.1, 6 NaV1.5; **9,000 ColabFold Amber 
 | `data/Cav1.2/relaxed_50pct/distances/` | 14 | 32.6 MB | All-model, 3 Å convergence-filtered, and side-chain distance tables (6 cohorts) |
 | `data/Cav1.2/relaxed_50pct/rmsd/` | 1 | 12.4 MB | `Cav12_all_models_all_references_RMSD_contacts_OK3.csv.gz` |
 | `data/Cav1.2/relaxed_50pct/rmsf/` | 20 | 106.2 MB | Aligned Cα coordinate arrays (`merged/`), per-residue profiles, references |
+| `data/Cav1.2/relaxed_50pct/extra/` | 1 | 1.7 MB | `g406r_relaxation/g406r_relaxation_master.csv` (Amber vs. GBn2 salt-bridge comparison) |
 | `data/Kv2.1/relaxed_50pct/distances/` | 57 | 90.7 MB | Distance tables, Step-1–4 QC & topology verdicts, and nexus side-chain tables |
 | `data/Kv2.1/relaxed_50pct/rmsd/` | 1 | 33.8 MB | `Kv21_50pct_all_models_vs_8SD3_8SDA_RMSD.csv.gz` (v5 S1–S3-aligned & pocket RMSD) |
 | `data/Kv2.1/relaxed_50pct/rmsf/` | 25 | 148.6 MB | Aligned Cα arrays (`merged/`), symmetry-averaged & chain-resolved profiles, references |
@@ -26,7 +27,7 @@ All 18 production cohorts (6 CaV1.2, 6 Kv2.1, 6 NaV1.5; **9,000 ColabFold Amber 
 | `data/Nav1.5/relaxed_50pct/rmsd/` | 1 | 84.1 MB | `Nav15_all_models_all_references_RMSD_distances_OK3.csv.gz` |
 | `data/Nav1.5/relaxed_50pct/rmsf/` | 20 | 110.1 MB | Aligned Cα arrays (`merged/`), per-residue profiles, references |
 | `data/molprobity/relaxed_50pct/` | 18 | 4.1 MB | Per-cohort `phenix.clashscore` CSVs for all 18 relaxed `r10` cohorts (9,000 models) |
-| **Total relaxed release** | **214** | **6.10 GB** | **20 PDB zips + MANIFEST + 193 derived tables** |
+| **Total relaxed release** | **215** | **6.10 GB** | **20 PDB zips + MANIFEST + 194 derived tables** |
 
 ## Re-staging or re-uploading derived tables
 

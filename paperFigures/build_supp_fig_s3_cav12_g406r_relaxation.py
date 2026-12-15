@@ -19,6 +19,7 @@ import os
 import sys
 from pathlib import Path
 import matplotlib as mpl
+import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Rectangle
@@ -28,15 +29,29 @@ import seaborn as sns
 from PIL import Image
 
 REPO = Path(__file__).resolve().parents[1]
-RLX_ROOT = Path(os.environ.get("VGIC_RELAXED_DATA_ROOT", os.environ.get("VGIC_DATA_ROOT", str(REPO))))
+_RLX_ENV = os.environ.get("VGIC_RELAXED_DATA_ROOT") or os.environ.get("VGIC_DATA_ROOT")
+RLX_ROOT = Path(_RLX_ENV).expanduser() if _RLX_ENV else REPO
 sys.path.insert(0, str(REPO))
 from shared import data_access
 from shared.plotting import CAV12_PALETTE
 
-DATA_CSV = (REPO / "cav12/dataExtra/g406r_relaxation/g406r_relaxation_master.csv") if (REPO / "cav12/dataExtra/g406r_relaxation/g406r_relaxation_master.csv").is_file() else data_access.resolve("cav12/dataExtra/g406r_relaxation/g406r_relaxation_master.csv")
 OUT_DIR = Path(os.environ.get("VGIC_SUPP_OUT_DIR", str(REPO / "docs" / "figures" / "supplementary")))
 CHIMERA_PNG = Path(os.environ.get("VGIC_FIGS3D_PNG", str(RLX_ROOT / "cav12" / "dataExtra" / "g406r_relaxation" / "SuppFigS3D_G406R_Amber_vs_GBn2.png")))
 OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _resolve_master_csv() -> Path:
+    rel = "cav12/dataExtra/g406r_relaxation/g406r_relaxation_master.csv"
+    for cand in (RLX_ROOT / rel, REPO / rel):
+        if cand.is_file():
+            return cand
+    try:
+        return data_access.resolve(rel)
+    except Exception as exc:
+        raise FileNotFoundError(
+            f"Missing {rel}. Clear VGIC_OFFLINE to fetch from Hugging Face "
+            "or point VGIC_RELAXED_DATA_ROOT to a local copy."
+        ) from exc
 
 mpl.rcParams.update({
     "font.family": "Arial",
@@ -65,7 +80,7 @@ def style_ax(ax):
 
 
 def build_figure():
-    df = pd.read_csv(DATA_CSV)
+    df = pd.read_csv(_resolve_master_csv())
     assert len(df) == 2000
 
     van_cf = df[(df["protocol"] == "vanilla") & (df["relax_mode"] == "colabfold_amber")]
@@ -73,19 +88,20 @@ def build_figure():
     msk_cf = df[(df["protocol"] == "masked_v3_50pct") & (df["relax_mode"] == "colabfold_amber")]
     msk_gb = df[(df["protocol"] == "masked_v3_50pct") & (df["relax_mode"] == "sc_free_gb")]
 
-    fig = plt.figure(figsize=(13.6, 10.8), facecolor="white")
+    fig = plt.figure(figsize=(13.8, 10.8), facecolor="white")
     fig.text(
         0.50, 0.982,
-        "Cav1.2 | G406R | Post-relaxation steric resolution, salt-bridge redistribution, and protocol sensitivity (n = 1,000 r10)",
-        ha="center", va="top", fontsize=12.6, fontweight="bold", fontfamily="Arial", color="#1A1A1A",
+        r"$\mathbf{Ca}_{\mathbf{V}}\mathbf{1.2}$ | G406R | Post-relaxation steric resolution, salt-bridge redistribution, and protocol sensitivity (n = 1,000 r10)",
+        ha="center", va="top", fontsize=12.4, fontweight="bold", fontfamily="Arial", color="#1A1A1A",
     )
 
     axA = fig.add_axes([0.070, 0.548, 0.405, 0.352])
     axB = fig.add_axes([0.568, 0.548, 0.410, 0.352])
-    axC = fig.add_axes([0.070, 0.088, 0.405, 0.345])
-    axD = fig.add_axes([0.542, 0.052, 0.440, 0.388])
+    axC = fig.add_axes([0.145, 0.125, 0.338, 0.285])
+    caxC = fig.add_axes([0.492, 0.125, 0.012, 0.285])
+    axD = fig.add_axes([0.558, 0.052, 0.425, 0.388])
 
-    for lx, ly, let in [(0.014, 0.928, "A"), (0.512, 0.928, "B"), (0.014, 0.462, "C"), (0.512, 0.462, "D")]:
+    for lx, ly, let in [(0.014, 0.928, "A"), (0.512, 0.928, "B"), (0.014, 0.462, "C"), (0.525, 0.462, "D")]:
         fig.text(lx, ly, let, ha="left", va="top", fontsize=17.5, fontweight="bold", fontfamily="Arial")
 
     # =========================================================================
@@ -190,60 +206,76 @@ def build_figure():
                fontsize=8.2, borderpad=0.30, labelspacing=0.22)
 
     # =========================================================================
-    # PANEL C: 100%-stacked mutually exclusive R406 salt-bridge states (V vs M, model_1..5, GBn2)
+    # PANEL C: Annotated 4x10 percentage heatmap (GBn2 R406 state across AF2 models)
     # =========================================================================
-    style_ax(axC)
-    models_x = np.arange(1, 6)
-    bw = 0.34
-    gap = 0.19
-
-    C_BOTH = "#1B3F66"       # deep Cav1.2 navy (bidentate D1528 + D1533)
-    C_OPEN = "#E7EDF2"       # pale cool ice-gray (neither / unpaired >= 3.5 A)
-
     def state_pcts(sub):
         d28 = (sub["post_r406_sb_d1528"] < 3.5).to_numpy()
         d33 = (sub["post_r406_sb_d1533"] < 3.5).to_numpy()
         n = len(sub)
-        return (
+        return [
             100.0 * (d28 & ~d33).sum() / n,   # D1528 only
             100.0 * (d28 & d33).sum() / n,    # Both
             100.0 * (~d28 & d33).sum() / n,   # D1533 only
             100.0 * (~d28 & ~d33).sum() / n,  # Unpaired (>= 3.5 A)
-        )
+        ]
 
-    for prot_key, dx, p_lbl in [("vanilla", -gap, "V"), ("masked_v3_50pct", +gap, "M")]:
-        s_28, s_both, s_33, s_open = [], [], [], []
-        for mnum in range(1, 6):
+    mat = np.zeros((4, 10), dtype=float)
+    for m_idx, mnum in enumerate(range(1, 6)):
+        for p_idx, prot_key in enumerate(["vanilla", "masked_v3_50pct"]):
             sub = df[(df["protocol"] == prot_key) & (df["relax_mode"] == "sc_free_gb") & (df["model_number"] == mnum)]
-            a, b, c, o = state_pcts(sub)
-            s_28.append(a); s_both.append(b); s_33.append(c); s_open.append(o)
-        s_28, s_both, s_33, s_open = map(np.array, (s_28, s_both, s_33, s_open))
-        xp = models_x + dx
-        axC.bar(xp, s_28, width=bw, color=C_MSK, edgecolor="#333333", lw=0.6, zorder=3)
-        axC.bar(xp, s_both, width=bw, bottom=s_28, color=C_BOTH, edgecolor="#333333", lw=0.6, zorder=3)
-        axC.bar(xp, s_33, width=bw, bottom=s_28 + s_both, color=C_SLATE_DK, edgecolor="#333333", lw=0.6, zorder=3)
-        axC.bar(xp, s_open, width=bw, bottom=s_28 + s_both + s_33, color=C_OPEN, edgecolor="#8A96A3", lw=0.6, zorder=3)
-        for x_i in xp:
-            axC.text(x_i, -4.5, p_lbl, ha="center", va="top", fontsize=8.4, fontweight="bold",
-                     fontfamily="Arial", color="#444444" if p_lbl == "V" else C_MSK)
+            mat[:, m_idx * 2 + p_idx] = state_pcts(sub)
 
-    axC.set_xticks(models_x)
-    axC.set_xticklabels([f"model_{i}" for i in range(1, 6)], fontsize=10.2, fontfamily="Arial")
-    axC.tick_params(axis="x", pad=15)
-    axC.set_xlabel("AlphaFold2 model  (V = vanilla, M = masked)", fontsize=10.4, fontfamily="Arial", labelpad=5)
-    axC.set_ylim(0, 126)
-    axC.set_yticks([0, 20, 40, 60, 80, 100])
-    axC.set_ylabel("GBn2 post-relaxation state (%)", fontsize=10.8, fontfamily="Arial", labelpad=5)
-    axC.set_title("Post-relaxation R406 state composition across AF2 models", fontsize=11.4,
-                  fontweight="bold", fontfamily="Arial", pad=8, color="#1A1A1A")
-    legC = [
-        Patch(facecolor=C_MSK, edgecolor="#333333", linewidth=0.6, label="R406–D1528 only (<3.5 Å)"),
-        Patch(facecolor=C_BOTH, edgecolor="#333333", linewidth=0.6, label="Both D1528 & D1533"),
-        Patch(facecolor=C_SLATE_DK, edgecolor="#333333", linewidth=0.6, label="R406–D1533 only (<3.5 Å)"),
-        Patch(facecolor=C_OPEN, edgecolor="#8A96A3", linewidth=0.6, label="Unpaired / open (≥3.5 Å)"),
+    cmap_c = mcolors.LinearSegmentedColormap.from_list(
+        "cav12_teal", ["#F7FAFC", "#C9E3EE", "#5EA6C2", "#217D9A", "#134358"]
+    )
+    im_c = axC.imshow(mat, aspect="auto", cmap=cmap_c, vmin=0.0, vmax=100.0, interpolation="nearest")
+
+    for r in range(5):
+        axC.axhline(r - 0.5, color="white", lw=1.4, zorder=3)
+    for c in range(11):
+        lw = 2.0 if c % 2 == 0 else 0.8
+        col_line = "#222222" if (c % 2 == 0 and 0 < c < 10) else "white"
+        axC.axvline(c - 0.5, color=col_line, lw=lw, zorder=3)
+
+    for r in range(4):
+        for c in range(10):
+            val = mat[r, c]
+            txt_col = "white" if val >= 52.0 else "#1A1A1A"
+            wt = "bold" if val >= 20.0 else "normal"
+            axC.text(c, r, f"{val:.0f}%", ha="center", va="center",
+                     fontsize=8.2, fontweight=wt, fontfamily="Arial", color=txt_col, zorder=4)
+
+    row_labels = [
+        "R406–D1528 only\n(<3.5 Å)",
+        "Both D1528\n& D1533",
+        "R406–D1533 only\n(<3.5 Å)",
+        "Unpaired / open\n(≥3.5 Å)",
     ]
-    axC.legend(handles=legC, loc="upper center", ncol=2, frameon=True, facecolor="#FAFAFA", edgecolor="#D8DCE0",
-               fontsize=8.0, borderpad=0.28, columnspacing=0.8, labelspacing=0.24)
+    axC.set_yticks(range(4))
+    axC.set_yticklabels(row_labels, fontsize=8.8, fontfamily="Arial")
+    axC.set_xticks(range(10))
+    axC.set_xticklabels(["V", "M"] * 5, fontsize=8.8, fontweight="bold", fontfamily="Arial")
+    for idx_lbl, lbl in enumerate(axC.get_xticklabels()):
+        lbl.set_color("#444444" if idx_lbl % 2 == 0 else C_MSK)
+
+    for m_idx in range(5):
+        axC.text(m_idx * 2 + 0.5, 3.88, f"model_{m_idx + 1}", ha="center", va="top",
+                 fontsize=9.2, fontweight="medium", fontfamily="Arial", color="#1A1A1A", clip_on=False)
+
+    axC.set_xlabel("AlphaFold2 model  (V = vanilla, M = masked)", fontsize=10.2, fontfamily="Arial", labelpad=28)
+    axC.set_title("GBn2 post-relaxation R406 state (%) across AF2 models", fontsize=11.0,
+                  fontweight="bold", fontfamily="Arial", pad=10, color="#1A1A1A")
+    for sp in axC.spines.values():
+        sp.set_edgecolor("#444444")
+        sp.set_linewidth(0.9)
+    axC.tick_params(length=0, pad=4)
+
+    cb = fig.colorbar(im_c, cax=caxC)
+    cb.set_ticks([0, 25, 50, 75, 100])
+    cb.set_ticklabels(["0%", "25%", "50%", "75%", "100%"])
+    cb.ax.tick_params(labelsize=8.0, length=2.5)
+    cb.outline.set_edgecolor("#666666")
+    cb.outline.set_linewidth(0.7)
 
     # =========================================================================
     # PANEL D (NEW): 3D ChimeraX structural close-up (Matched Amber vs GBn2 model!)

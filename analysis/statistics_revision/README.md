@@ -46,9 +46,9 @@ definition, and scope of each figure and source table.
 - Cross-channel steric quality control: seed-balanced MolProbity clashscore contrasts.
 
 The complete distance panel and regional RMSF analyses are retained as effect-size and uncertainty
-support for the main and supplementary figures. The reduced-depth analysis is a prespecified
-sensitivity used for Supplementary Figure S8; it uses 20 nominal seed labels and five AF2 model
-parameterizations per label.
+support for the main and supplementary figures. The reduced-depth analysis provides a prespecified
+sampling-depth sensitivity check using 20 nominal seed labels and five AF2 model parameterizations
+per label.
 
 ## Data and reproducibility
 
@@ -58,4 +58,4 @@ code, experimental reference structures, manifests, registries, notebooks, and p
 source-data maps.
 
 The exact mask definitions and registered datasets are documented in `docs/MASK_REGISTRY.tsv` and
-`docs/FIGURE_INDEX.md`. The current scientific limitations are listed in `docs/KNOWN_ISSUES.md`.
+`docs/FIGURE_INDEX.md`.

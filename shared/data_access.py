@@ -117,6 +117,14 @@ def hf_path(rel_path: str | Path) -> str:
     return hf_candidates(rel_path)[0]
 
 
+def _active_protocol_set() -> str:
+    """Return normalized active protocol set ('relaxed_50pct' or 'unrelaxed')."""
+    raw = os.environ.get("VGIC_PROTOCOL_SET", "relaxed_50pct").strip().lower()
+    if raw in {"unrelaxed", "r0_r10", "raw"}:
+        return "unrelaxed"
+    return raw or "relaxed_50pct"
+
+
 def hf_fetch_candidates(rel_path: str | Path) -> list[str]:
     """Dataset candidate paths ordered by active protocol set.
 
@@ -126,8 +134,8 @@ def hf_fetch_candidates(rel_path: str | Path) -> list[str]:
     Set ``VGIC_PROTOCOL_SET=unrelaxed`` for multi-recycle convergence notebooks.
     """
     base_candidates = hf_candidates(rel_path)
-    protocol_set = os.environ.get("VGIC_PROTOCOL_SET", "relaxed_50pct").strip().lower()
-    if protocol_set in {"unrelaxed", "r0_r10", "raw"}:
+    protocol_set = _active_protocol_set()
+    if protocol_set == "unrelaxed":
         return base_candidates
 
     parts = Path(rel_path).parts
@@ -139,13 +147,18 @@ def hf_fetch_candidates(rel_path: str | Path) -> list[str]:
 
     names = (_CHANNELS[parts[0]], *_CHANNEL_ALIASES.get(parts[0], ()))
     remainder = Path(*parts[2:])
+    remainders = [remainder]
+    # In relaxed_50pct, CaV1.2 unfiltered masked tables carry the '_all' suffix.
+    if parts[0] == "cav12" and bucket == "distances" and remainder.name.endswith("_AF2_distances.csv"):
+        remainders.append(remainder.with_name(remainder.name.replace("_AF2_distances.csv", "_AF2_distances_all.csv")))
     relaxed = []
-    for channel in dict.fromkeys(names):
-        for subdir in _BUCKET_SUBDIRS:
-            base = Path("data") / channel / "relaxed_50pct" / bucket
-            candidate = str((base / subdir / remainder) if subdir else (base / remainder))
-            if candidate not in relaxed:
-                relaxed.append(candidate)
+    for rem in remainders:
+        for channel in dict.fromkeys(names):
+            for subdir in _BUCKET_SUBDIRS:
+                base = Path("data") / channel / "relaxed_50pct" / bucket
+                candidate = str((base / subdir / rem) if subdir else (base / rem))
+                if candidate not in relaxed:
+                    relaxed.append(candidate)
     return relaxed + [c for c in base_candidates if c not in relaxed]
 
 
@@ -193,9 +206,14 @@ def resolve(rel_path: str | Path) -> Path:
             if _usable(candidate):
                 return candidate
 
-    cached = CACHE_ROOT / rel
+    protocol_set = _active_protocol_set()
+    cached = CACHE_ROOT / protocol_set / rel
     if _usable(cached):
         return cached
+    if protocol_set == "relaxed_50pct":
+        legacy_cached = CACHE_ROOT / rel
+        if _usable(legacy_cached):
+            return legacy_cached
 
     if os.environ.get("VGIC_OFFLINE"):
         raise DataUnavailable(
@@ -207,10 +225,12 @@ def resolve(rel_path: str | Path) -> Path:
 
 def _fetch(rel: Path, destination: Path) -> Path:
     from huggingface_hub import hf_hub_download
+    from huggingface_hub.utils import EntryNotFoundError
 
     candidates = hf_fetch_candidates(rel)
     downloaded = None
     last_error: Exception | None = None
+    transport_errors: list[tuple[str, Exception]] = []
     for candidate in candidates:
         try:
             downloaded = hf_hub_download(
@@ -220,13 +240,23 @@ def _fetch(rel: Path, destination: Path) -> Path:
                 filename=candidate,
             )
             break
-        except Exception as error:  # noqa: BLE001 - reported with every path tried
+        except EntryNotFoundError as error:
+            last_error = error
+        except Exception as error:  # noqa: BLE001 - preserve transport errors clearly
+            transport_errors.append((candidate, error))
             last_error = error
     if downloaded is None:
         tried = "\n  ".join(candidates)
+        extra_note = ""
+        if transport_errors:
+            cand, err = transport_errors[0]
+            extra_note = (
+                f"\nTransport error on {cand}: {type(err).__name__}: {err}"
+                "\nTip: if Hugging Face Xet transport stalled, retry with HF_HUB_DISABLE_XET=1."
+            )
         raise DataUnavailable(
             f"{rel} is not in the working tree and could not be fetched from "
-            f"{HF_REPO}. Tried:\n  {tried}\nLast error: {last_error}"
+            f"{HF_REPO}. Tried:\n  {tried}\nLast error: {last_error}{extra_note}"
         ) from last_error
 
     destination.parent.mkdir(parents=True, exist_ok=True)

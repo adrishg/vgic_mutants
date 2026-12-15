@@ -30,8 +30,10 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-UNRLX = Path(os.environ.get("VGIC_UNRELAXED_DATA_ROOT", os.environ.get("VGIC_DATA_ROOT", ".")))
-RLX = Path(os.environ.get("VGIC_RELAXED_DATA_ROOT", os.environ.get("VGIC_DATA_ROOT", ".")))
+_UNRLX_ENV = os.environ.get("VGIC_UNRELAXED_DATA_ROOT")
+_RLX_ENV = os.environ.get("VGIC_RELAXED_DATA_ROOT") or os.environ.get("VGIC_DATA_ROOT")
+UNRLX = Path(_UNRLX_ENV).expanduser() if _UNRLX_ENV else None
+RLX = Path(_RLX_ENV).expanduser() if _RLX_ENV else None
 V20 = Path(os.environ.get("VGIC_POST_RELAX_AUDIT_DIR", str(REPO_ROOT / "analysis" / "post_relaxation" / "outputs")))
 DEFAULT_OUT_DIR = Path(os.environ.get("VGIC_SUPP_OUT_DIR", str(REPO_ROOT / "docs" / "figures" / "supplementary")))
 OUT = Path(os.environ.get("VGIC_FIGS7_OUT", os.environ.get("VGIC_FIGS8_OUT", str(DEFAULT_OUT_DIR / "Supplementary_Figure_S7.png"))))
@@ -69,30 +71,46 @@ def parse_traj(series):
     return out
 
 
-def load_kv_r10(root: Path, bg: str, masked: bool) -> pd.DataFrame:
-    b = bg.lower()
-    if masked:
-        if root == UNRLX:
-            prev_roots = list(data_access.EXTRA_ROOTS)
-            prev_pset = os.environ.get("VGIC_PROTOCOL_SET")
-            try:
-                data_access.EXTRA_ROOTS = [UNRLX]
-                os.environ["VGIC_PROTOCOL_SET"] = "unrelaxed"
-                dp = data_access.resolve(filtered_masked_distance_path(REPO_ROOT, "kv21", bg))
-            finally:
-                data_access.EXTRA_ROOTS = prev_roots
-                if prev_pset is None:
-                    os.environ.pop("VGIC_PROTOCOL_SET", None)
-                else:
-                    os.environ["VGIC_PROTOCOL_SET"] = prev_pset
+def _resolve_with_protocol(rel: str, root: Path | None, protocol_set: str) -> Path:
+    if root is not None:
+        cand = root / rel
+        if cand.is_file():
+            return cand
+    prev_roots = list(data_access.EXTRA_ROOTS)
+    prev_pset = os.environ.get("VGIC_PROTOCOL_SET")
+    try:
+        data_access.EXTRA_ROOTS = [root] if root is not None else []
+        os.environ["VGIC_PROTOCOL_SET"] = protocol_set
+        return data_access.resolve(rel)
+    finally:
+        data_access.EXTRA_ROOTS = prev_roots
+        if prev_pset is None:
+            os.environ.pop("VGIC_PROTOCOL_SET", None)
         else:
-            dp = list((root / "kv21/dataDistances").glob(f"*{b}*common99*structural_interface_qc.csv"))[0]
-        tp = list((root / "kv21/dataDistances").glob(f"*{b}*common99*topology_verdicts.csv"))[0]
-        sp = root / f"kv21/dataDistances/side_chain_20261122/Kv2.1_{b}_masked_common99_50pct_nexus_side_chain_main.csv"
+            os.environ["VGIC_PROTOCOL_SET"] = prev_pset
+
+
+def load_kv_r10(protocol_set: str, bg: str, masked: bool) -> pd.DataFrame:
+    b = bg.lower()
+    is_unrelaxed = protocol_set == "unrelaxed"
+    root = UNRLX if is_unrelaxed else RLX
+    masked_date = {"wt": "26-11-20", "l403a": "26-11-19", "f412l": "26-11-20"}[b]
+    if masked:
+        dp_rel = str(filtered_masked_distance_path(REPO_ROOT, "kv21", bg))
+        tp_rel = f"kv21/dataDistances/{masked_date}_Kv2.1_{b}_masked_common99_50pct_topology_verdicts.csv"
+        sp_rel = f"kv21/dataDistances/side_chain_20261122/Kv2.1_{b}_masked_common99_50pct_nexus_side_chain_main.csv"
     else:
-        dp = root / f"kv21/dataDistances/26-02-11_Kv2.1_{b}_vanillaAF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv"
-        tp = root / f"kv21/dataDistances/26-02-11_Kv2.1_{b}_vanilla_topology_verdicts.csv"
-        sp = root / f"kv21/dataDistances/side_chain_20261122/Kv2.1_{b}_vanilla_nexus_side_chain_main.csv"
+        dp_rel = f"kv21/dataDistances/26-02-11_Kv2.1_{b}_vanillaAF2_distances_all_ok_rmsd_3A_structural_interface_qc.csv"
+        tp_rel = f"kv21/dataDistances/26-02-11_Kv2.1_{b}_vanilla_topology_verdicts.csv"
+        sp_rel = f"kv21/dataDistances/side_chain_20261122/Kv2.1_{b}_vanilla_nexus_side_chain_main.csv"
+    dp = _resolve_with_protocol(dp_rel, root, protocol_set)
+    tp = _resolve_with_protocol(tp_rel, root, protocol_set)
+    sp = None
+    if bg.upper() == "F412L" and masked:
+        try:
+            sp = _resolve_with_protocol(sp_rel, root, protocol_set)
+        except Exception:
+            sp = None
     df = pd.read_csv(dp, low_memory=False)
     mcol = [c for c in df.columns if "pdb" in c.lower() or "file" in c.lower()][0]
     parsed = parse_traj(df[mcol])
@@ -108,7 +126,7 @@ def load_kv_r10(root: Path, bg: str, masked: bool) -> pd.DataFrame:
     tcol = [c for c in topo.columns if any(k in c.lower() for k in ["pdb", "file", "model"])][0]
     topo["traj"] = [x[0] for x in parse_traj(topo[tcol])]
     topo["bn"] = topo[tcol].map(lambda x: Path(str(x)).name)
-    if root == UNRLX:
+    if is_unrelaxed:
         ok_bns = set(topo.loc[topo["topology_ok"] == True, "bn"])
         df = df[df["bn"].isin(ok_bns)].copy()
         sub = df[df["rec"] >= 0]
@@ -118,12 +136,12 @@ def load_kv_r10(root: Path, bg: str, masked: bool) -> pd.DataFrame:
         df = df[df["traj"].isin(ok_tr)].copy()
     e_cols = [f"CA_CA_{ch}_GLU425_CA-{ch}_ASN181_CA" for ch in "ABCD"]
     df["e423_max"] = df[e_cols].max(axis=1)
-    if sp.exists():
+    if sp is not None and sp.exists():
         sc = pd.read_csv(sp)
         scol = [c for c in sc.columns if "pdb" in c.lower() or "file" in c.lower()][0]
         sc["bn"] = sc[scol].map(lambda x: Path(str(x)).name)
         sc["traj"] = [x[0] for x in parse_traj(sc[scol])]
-        key = "bn" if root == UNRLX else "traj"
+        key = "bn" if is_unrelaxed else "traj"
         new_c = [c for c in sc.columns if c not in df.columns]
         df = df.merge(sc[[key] + new_c].drop_duplicates(key), on=key, how="left")
     return df
@@ -131,26 +149,30 @@ def load_kv_r10(root: Path, bg: str, masked: bool) -> pd.DataFrame:
 
 def _resolve_g406r_relax_master() -> Path:
     rel = "cav12/dataExtra/g406r_relaxation/g406r_relaxation_master.csv"
-    for cand in (RLX / rel, REPO_ROOT / rel):
-        if cand.is_file():
-            return cand
+    for root in (RLX, REPO_ROOT):
+        if root is not None and (root / rel).is_file():
+            return root / rel
     try:
         return data_access.resolve(rel)
     except Exception as exc:
         raise FileNotFoundError(
-            f"Missing {rel}. Run scripts/relaxation/analyze_g406r_relaxation_compare.py "
+            f"Missing {rel}. Clear VGIC_OFFLINE to fetch from Hugging Face "
             "or point VGIC_RELAXED_DATA_ROOT to a data root containing it."
         ) from exc
 
 
 def _require_v20(filename: str) -> Path:
     p = V20 / filename
-    if not p.is_file():
+    if p.is_file():
+        return p
+    try:
+        return data_access.resolve(f"data/molprobity/post_relaxation_summary/{filename}")
+    except Exception as exc:
         raise FileNotFoundError(
-            f"Missing {p}. Run `python3 analysis/post_relaxation/run_post_relaxation_audit.py` "
-            "first (or set VGIC_POST_RELAX_AUDIT_DIR)."
-        )
-    return p
+            f"Missing {p}. Clear VGIC_OFFLINE to fetch from Hugging Face, "
+            "run `python3 analysis/post_relaxation/run_post_relaxation_audit.py`, "
+            "or set VGIC_POST_RELAX_AUDIT_DIR."
+        ) from exc
 
 
 def main() -> None:
@@ -209,8 +231,8 @@ def main() -> None:
     grid = np.linspace(9.5, 16.5, 400)
     ax.grid(color="#ECECEC", lw=0.7, zorder=0)
     for lbl, bg, msk, col in kv_sets:
-        du = load_kv_r10(UNRLX, bg, msk)["e423_max"].to_numpy()
-        dr = load_kv_r10(RLX, bg, msk)["e423_max"].to_numpy()
+        du = load_kv_r10("unrelaxed", bg, msk)["e423_max"].to_numpy()
+        dr = load_kv_r10("relaxed_50pct", bg, msk)["e423_max"].to_numpy()
         su = np.array([(du >= x).mean() * 100 for x in grid])
         sr = np.array([(dr >= x).mean() * 100 for x in grid])
         ax.plot(grid, su, color=col, ls="--", lw=1.8, alpha=0.72, label=f"{lbl} unrelaxed")
@@ -236,8 +258,8 @@ def main() -> None:
 
     # ================= PANEL C: KV2.1 F412L NEXUS CLASH CLEARANCE (VIOLINS) =================
     ax = axes[1, 0]
-    fm_u = load_kv_r10(UNRLX, "F412L", True)
-    fm_r = load_kv_r10(RLX, "F412L", True)
+    fm_u = load_kv_r10("unrelaxed", "F412L", True)
+    fm_r = load_kv_r10("relaxed_50pct", "F412L", True)
 
     def get_l403(df: pd.DataFrame) -> np.ndarray:
         c405 = [c for c in df.columns if "LEU414A-" in c and "LEU405" in c and not c.endswith("A")]
