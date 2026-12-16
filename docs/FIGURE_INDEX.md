@@ -1,6 +1,6 @@
 # Manuscript Figure, Table, and Notebook Index
 
-This index maps every figure and table in the manuscript (**Main Figs. 1–7, Supplementary Figs. S1–S10, Supplementary Tables S0–S7**) to the exact pre-executed notebook(s) and reproducible Python script(s) in this repository.
+This index maps every figure and table in the manuscript (**Main Figs. 1–7, Main Table 1, Supplementary Figs. S1–S10, Supplementary Tables S0–S7**) to the exact pre-executed notebook(s) and reproducible Python script(s) in this repository.
 
 > **Where are the high-resolution standalone `.png`/`.pdf`/`.svg` files?**
 > Standalone rendered figures are intentionally kept out of Git (`.gitignore`) to keep the repository lightweight (except the README overview `docs/assets/Figure_1.png`). Three-dimensional structural views were rendered directly from experimental PDB and predicted AlphaFold2/Amber/GBn2 coordinate files in UCSF ChimeraX (v1.11.1); all quantitative plots and statistical panels can be regenerated locally via the scripts and notebooks listed below.
@@ -38,10 +38,11 @@ This index maps every figure and table in the manuscript (**Main Figs. 1–7, Su
 
 ---
 
-## Supplementary Tables (Tables S0–S7)
+## Main Table & Supplementary Tables (Table 1; Tables S0–S7)
 
 | Table | Manuscript Scope | Reproducible Source |
 |---|---|---|
+| **Main Table 1** | Cross-channel summary of channel systems, primary geometric coordinates, explicit ensemble endpoints, and vanilla vs. 50%-masked outcomes | Aggregated from [`paperFigures/build_nav15_fig6_ifm_ctd_panels.py`](../paperFigures/build_nav15_fig6_ifm_ctd_panels.py), [`paperFigures/build_supp_fig_s3_cav12_g406r_relaxation.py`](../paperFigures/build_supp_fig_s3_cav12_g406r_relaxation.py), [`paperFigures/build_supp_fig_s7_post_relaxation.py`](../paperFigures/build_supp_fig_s7_post_relaxation.py), [`paperFigures/build_supp_fig_s9_cav12_hinge.py`](../paperFigures/build_supp_fig_s9_cav12_hinge.py), [`paperFigures/build_supp_fig_s10_qq.py`](../paperFigures/build_supp_fig_s10_qq.py), and [`analysis/statistics_revision/scripts/run_kv21_landmark_direction.py`](../analysis/statistics_revision/scripts/run_kv21_landmark_direction.py) |
 | **Table S0** | Clinical variant, HGVS, UniProt/construct identity, and pathogenicity score summary (AlphaMissense, REVEL, ESM1b) | [`docs/CONSTRUCT_REGISTRY.tsv`](CONSTRUCT_REGISTRY.tsv) |
 | **Table S1** | Targeted 50% MSA mask definitions, deterministic 100% mutant columns, and retained trajectory/snapshot counts across all cohorts | [`docs/MASK_REGISTRY.tsv`](MASK_REGISTRY.tsv), [`scripts/ensemble_rmsf_analysis/config/authoritative_mask_definitions.yaml`](../scripts/ensemble_rmsf_analysis/config/authoritative_mask_definitions.yaml), [`analysis/active_masked_cohorts.tsv`](../analysis/active_masked_cohorts.tsv) |
 | **Table S2** | Alignment cores, experimental cryo-EM reference PDBs, and RMSF/RMSD fitting scaffolds | [`docs/workflows/RMSD_WORKFLOW.md`](workflows/RMSD_WORKFLOW.md), `shared/experimental_overlays.py` |

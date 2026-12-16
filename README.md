@@ -2,7 +2,7 @@
 
 Analysis, quality-control, relaxation, nonparametric statistics, and figure-panel repository for the manuscript *"Targeted multiple sequence alignment masking reshapes structural sampling in mutant voltage-gated ion channels."*
 
-- **Structural ensembles, MSAs, and derived tables (Hugging Face):** [`adrishgz/vgic-mutant-structural-ensembles`](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles) (20 relaxed PDB `.zip` archives, 18 gzipped vanilla and 50%-masked MSAs under `msas/`, and 194 relaxed derived tables plus matched unrelaxed tables)
+- **Structural ensembles, MSAs, and derived tables (Hugging Face):** [`adrishgz/vgic-mutant-structural-ensembles`](https://huggingface.co/datasets/adrishgz/vgic-mutant-structural-ensembles) (20 relaxed PDB `.zip` archives, 18 gzipped vanilla and 50%-masked MSAs under `msas/`, and 194 relaxed derived data files [171 CSV/CSV.GZ tables and 23 array/metadata files] plus matched unrelaxed files)
 - **MSA masking and ColabFold generation code:** [`adrishg/targetedMasking`](https://github.com/adrishg/targetedMasking)
 - **Manuscript figure, table, and notebook map:** [`docs/FIGURE_INDEX.md`](docs/FIGURE_INDEX.md)
 
@@ -69,7 +69,7 @@ pytest
 
 | Channel | Constructs (500 `r10` models/cohort) | Active 50% mask protocol(s) | Experimental references |
 |---|---|---|---|
-| **Ca<sub>V</sub>1.2** | WT, G402S, G406R (6 cohorts; 3,000 models + 1,000 G406R `sc_free_gb`) | `vanilla`, `masked_v3_50pct` (WT 401 at 50%; G402S 397–406 & G406R 402–406 at 100%) | 8FD7, 8HLP, 8WE6 |
+| **Ca<sub>V</sub>1.2** | WT, G402S, G406R (6 cohorts; 3,000 models + 1,000 G406R `sc_free_gb`) | `vanilla`, `masked_v3_50pct` (L401 at 50% across all three; G402S 397–400 & 402–406 [9 cols] and G406R 402–406 [5 cols] at 100%) | 8FD7, 8HLP, 8WE6 |
 | **K<sub>V</sub>2.1** | WT, L403A, F412L (6 cohorts; 3,000 models; Step-4 QC: WT 487/145, L403A 480/389, F412L 477/251) | `vanilla`, `masked_common99_50pct` (mutated column at 100%) | 8SD3 (WT), 8SDA (L403A); 9O10–9O13 |
 | **Na<sub>V</sub>1.5** | WT, IFM→QQQ (6 cohorts; 3,000 models; Step-4 QC: WT 499/500/500, QQQ 472/499/500) | `vanilla`, `masked_v1_50pct` (pocket-inclusive v1), `masked_v2_50pct` (pocket-sparing v2) | 6UZ3, 7DTC, 7FBS, 8T6L, 8VYJ, 8VYK |
 

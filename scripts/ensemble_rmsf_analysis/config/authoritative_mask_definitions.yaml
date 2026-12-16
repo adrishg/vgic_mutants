@@ -60,5 +60,5 @@ datasets:
     qqq_masked_v2: {mask: nav15_v2, mutation_ranges: "1169-1171"}
   cav12:
     wt_masked: {mask: cav12_wt_common}
-    g402s_masked: {mask: cav12_g402s, mutation_position: 402, deterministic_100pct_ranges: "397-406"}
+    g402s_masked: {mask: cav12_g402s, mutation_position: 402, deterministic_100pct_ranges: "397-400, 402-406"}
     g406r_masked: {mask: cav12_g406r, mutation_position: 406, deterministic_100pct_ranges: "402-406"}
