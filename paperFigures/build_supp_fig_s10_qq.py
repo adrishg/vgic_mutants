@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build Supplementary Figure S10: Nonparametric Empirical Q-Q Plots and Quantile Shift Functions
-across KV2.1, NaV1.5, and CaV1.2 (ColabFold Amber-relaxed r10 ensembles) + export Supplementary Table S7.
+across KV2.1, NaV1.5, and CaV1.2 (ColabFold Amber-relaxed r10 ensembles) + export Supplementary Table S8.
 """
 from __future__ import annotations
 
@@ -213,7 +213,7 @@ def main():
     nv = load_nav15_relaxed()
     cv = load_cav12_relaxed()
 
-    # Export exact nonparametric quantile summary table (Supplementary Table S7)
+    # Export exact nonparametric quantile summary table (Supplementary Table S8)
     rows_tbl = []
     def add_row(ch, cohort, metric, vals):
         q5, q25, q50, q75, q95 = np.quantile(vals, [0.05, 0.25, 0.50, 0.75, 0.95])
@@ -241,7 +241,7 @@ def main():
         add_row("CaV1.2", lbl, "406–T1531 Cα (Å)", cv[k]["T1531"][0])
 
     tbl_df = pd.DataFrame(rows_tbl)
-    tbl_csv = OUT_DIR / "Supplementary_Table_S7_quantiles.csv"
+    tbl_csv = OUT_DIR / "Supplementary_Table_S8_quantiles.csv"
     tbl_df.to_csv(tbl_csv, index=False)
     print(f"Saved quantile table: {tbl_csv} ({len(tbl_df)} rows)")
     print(tbl_df.to_string(index=False))

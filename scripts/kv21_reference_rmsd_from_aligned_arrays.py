@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Kv2.1 model-to-reference Cα RMSD (8SD3, 8SDA) from the aligned 50% arrays.
 
-Implements the Supplementary Table S3 definitions on the merged aligned-Cα
+Implements the Supplementary Table S4 definitions on the merged aligned-Cα
 arrays of the 50% release (all six cohorts, chain correspondence already
 resolved by the cyclic, adjacency-preserving mapping):
 
